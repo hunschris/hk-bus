@@ -25,7 +25,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
 #map{height:min(300px,38vh);min-height:220px;border-radius:16px;margin:10px 0;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}.kb button{background:#263c55;color:#eef4fb;padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:#35597f}.kb .wide{grid-column:span 2}
 </style>
 </head>
 <body>
@@ -119,12 +119,16 @@ function viewRoute(){
   const recentHtml=recents.length?`<div class="recent"><span class="mut">最近搜尋</span>`+
     recents.map(r=>`<button class="chip" onclick="searchRecent('${esc(r)}')">${esc(r)}</button>`).join('')+
     `<button class="chip" style="background:none;color:#9db4cc" onclick="store.set('hkbus-recent',[]);viewRoute()">清除</button></div>`:'';
-  app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off">${recentHtml}<div id="res" class="mut" style="margin-top:10px">輸入路線號搜尋</div>`;
-  const q=$('#q');q.focus();
-  q.oninput=()=>{const v=q.value.trim().toUpperCase();if(!v){$('#res').innerHTML='輸入路線號搜尋';return}
+  const keys='1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const kbHtml='<div class="kb">'+keys.map(k=>`<button onclick="kbPress('${k}')">${k}</button>`).join('')+
+    '<button class="wide" onclick="kbPress(\'DEL\')">⌫ 刪除</button><button class="wide" onclick="kbPress(\'CLR\')">清除</button></div>';
+  app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}${kbHtml}<div id="res" class="mut" style="margin-top:10px"></div>`;
+  const q=$('#q');
+  q.oninput=()=>{const v=q.value.trim().toUpperCase();if(!v){$('#res').innerHTML='';return}
     const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
     $('#res').innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
 }
+window.kbPress=function(k){const q=$('#q');if(!q)return;if(k==='DEL')q.value=q.value.slice(0,-1);else if(k==='CLR')q.value='';else if(q.value.length<6)q.value+=k;q.oninput()};
 window.searchRecent=function(r){const q=$('#q');if(!q)return;q.value=r;q.oninput()}
 async function routeStops(r,dir){
   if(r.co==='kmb'){
