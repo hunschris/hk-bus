@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>香港巴士到站</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preconnect" href="https://basemaps.cartocdn.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#0e1622;--text:#eef4fb;--muted:#9db4cc;--dest:#b9cadd;--card:#182636;--input:#101d2c;--border:#33506e;--line:#263c55;--chip:#263c55;--chip2:#1b2a3d;--chip-active:#35597f;--sel:#1d3550;--nav:rgba(13,24,38,.96);--gold:#ffd166;--green:#7ee2a8;--fav-off:#8a97a8;--danger:#ff8a8a;--danger-border:#6e3333;--warn-bg:#4a3510}
@@ -464,7 +464,8 @@ async function favEtaItems(f){
   return items;
 }
 let map=null,markers=[],mapLayer=null;
-const TILE_URL='https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const TILE_URL='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const TILE_LABEL_URL='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
 function ensureMap(){
   const el=$('#map');if(!el||!window.L)return null;
   if(map&&map.getContainer()===el)return map;
@@ -472,7 +473,8 @@ function ensureMap(){
   userMarker=null;userCircle=null;markers=[];
   const last=userPos||store.get('hkbus-last-pos',null);
   map=L.map(el,{zoomControl:true}).setView(last?[last.lat,last.lon]:[22.32,114.17],last?16:12);
-  L.tileLayer(TILE_URL,{attribution:'© OpenStreetMap © CARTO',subdomains:'abcd',maxZoom:20}).addTo(map);
+  L.tileLayer(TILE_URL,{attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors',maxZoom:19,maxNativeZoom:16}).addTo(map);
+  L.tileLayer(TILE_LABEL_URL,{maxZoom:19,maxNativeZoom:16}).addTo(map);
   mapLayer=L.layerGroup().addTo(map);
   if(last&&!userPos)userPos=last;
   drawUserLocation();
