@@ -304,23 +304,47 @@ function nearestStop(stops,lat,lon){
 const TAB_ORDER=['fav','route','near'];
 const trackEl=document.querySelector('#track'),pagerEl=document.querySelector('#pager');
 let navToken=0,pendingRender=null;
+// 每頁狀態保留：掃去隔籬頁再掃返嚟（或撳 tab 切換）唔重新 render 成頁，
+// 路線詳情／到站牌／搜尋字眼／捲動位置全部保留，只恢復 ETA 更新、地圖同定位。
+// 明確撳「‹ 返回」(goBack) 先重置該頁返列表。
+const pageState={
+  fav:{init:false,kind:'list',refresh:null,mapRedraw:null,geo:false,token:0},
+  route:{init:false,kind:'search',refresh:null,mapRedraw:null,geo:false,token:0},
+  near:{init:false,kind:'list',refresh:null,mapRedraw:null,geo:false,token:0}};
 function trackX(idx,dx){return -idx*pagerEl.clientWidth+(dx||0)}
 function setTrack(x,animate){
   trackEl.style.transition=animate?'transform .34s cubic-bezier(.32,.72,.24,1)':'none';
   trackEl.style.transform=`translateX(${x}px)`;
 }
-function renderTab(t){pendingRender=null;app=pageEl(t);
-  if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();}
+function renderTab(t){pendingRender=null;app=pageEl(t);const st=pageState[t];
+  if(!st.init){if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();return}
+  // 已有內容：保留原頁，只恢復更新。收藏列表照舊刷新 ETA（唔會清走內容）
+  if(t==='fav'&&st.kind==='list'){viewFav();return}
+  const mapEl=app.querySelector('#map');
+  if(mapEl&&st.mapRedraw&&(!map||map.getContainer()!==mapEl))st.mapRedraw();
+  else if(mapEl&&map&&map.getContainer()===mapEl)setTimeout(()=>map.invalidateSize(),60);
+  if(st.geo)maybeStartGeoWatch();
+  if(st.refresh){const r=st.refresh;r();clearInterval(timer);
+    timer=setInterval(()=>{if(tab===t)r()},30000)}
+}
+window.goBack=function(t){
+  clearInterval(timer);stopGeoWatch();cur=null;curStops=[];
+  const st=pageState[t];st.token++;
+  Object.assign(st,{init:false,kind:t==='route'?'search':'list',refresh:null,mapRedraw:null,geo:false});
+  app=pageEl(t);
+  if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();
+};
 function setTab(t,animate){
   const idx=TAB_ORDER.indexOf(t);if(idx<0)return;
   const token=++navToken;
-  stopGeoWatch();clearInterval(timer);cur=null;
+  stopGeoWatch();clearInterval(timer); // cur/頁面內容保留，唔清 detail 狀態
   const same=t===tab;
   tab=t;app=pageEl(t);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  if(same||animate===false){setTrack(trackX(idx),false);renderTab(t);return}
+  if(same){setTrack(trackX(idx),false);if(!pageState[t].init)renderTab(t);return}
+  if(animate===false){setTrack(trackX(idx),false);renderTab(t);return}
   setTrack(trackX(idx),true);pendingRender=t;
-  // 滑動期間保留隔籬頁舊內容，滑到先刷新，唔閃骨架屏
+  // 滑動期間保留隔籬頁舊內容，滑到先恢復更新，唔閃骨架屏
   setTimeout(()=>{if(token===navToken&&tab===t)renderTab(t)},350);
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
@@ -398,17 +422,20 @@ window.toggleFavExpand=function(btn){
   if(on)favExpanded.add(k);else favExpanded.delete(k);
 };
 function viewFav(){
+  const el=pageEl('fav');app=el;
+  Object.assign(pageState.fav,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:false});
   const favs=getFavStops();
-  if(!favs.length){app.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
-  if(!app.querySelector('#favList .favitem'))
-    app.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
+  if(!favs.length){el.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
+  if(!el.querySelector('#favList .favitem'))
+    el.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
   async function render(){
     if(favDrag)return;
     const list=getFavStops();
-    if(!list.length){if(tab==='fav')viewFav();return}
+    if(!list.length){if(tab==='fav'&&pageState.fav.kind==='list')viewFav();return}
     const etas=await Promise.all(list.map(f=>favEtaItems(f)));
-    if(favDrag||!$('#favList'))return;
-    $('#favList').innerHTML=list.map((f,i)=>{
+    const listEl=el.querySelector('#favList');
+    if(favDrag||!listEl||pageState.fav.kind!=='list')return;
+    listEl.innerHTML=list.map((f,i)=>{
       const times=etas[i]||[];
       const dest=f.dir==='I'?f.orig:f.dest;
       const expanded=favExpanded.has(favKey(f));
@@ -421,7 +448,9 @@ function viewFav(){
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
-  render();clearInterval(timer);timer=setInterval(()=>{if(tab==='fav')render()},30000);
+  pageState.fav.refresh=render;
+  render();clearInterval(timer);
+  timer=setInterval(()=>{if(tab==='fav'&&pageState.fav.kind==='list')render()},30000);
 }
 // 收藏拖放排序：長按收藏卡拖動上下排位，次序存入 hkbus-fav 陣列次序（localStorage）
 let favDrag=null,favSuppressClick=false;
@@ -530,6 +559,8 @@ window.openFavStop=function(el){
   openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.bound||f.dir,special:f.special,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
 };
 function viewRoute(){
+  const el=pageEl('route');app=el;
+  Object.assign(pageState.route,{init:true,kind:'search',refresh:null,mapRedraw:null,geo:false});
   const recents=getRecents();
   const recentHtml=recents.length?`<div class="recent"><span class="mut">最近搜尋</span>`+
     recents.map(r=>`<button class="chip" onclick="searchRecent('${esc(r)}')">${esc(r)}</button>`).join('')+
@@ -538,11 +569,11 @@ function viewRoute(){
   const kbHtml='<div class="kb num">'+'1234567890'.split('').map(kbBtn).join('')+'</div>'+
     '<div class="kb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(kbBtn).join('')+
     '<button class="wide" onclick="kbPress(\'DEL\')">⌫ 刪除</button></div>';
-  app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}${kbHtml}<div id="res" class="mut" style="margin-top:10px"></div>`;
-  const q=$('#q');
-  q.oninput=()=>{const v=q.value.trim().toUpperCase();updateKb(v);if(!v){$('#res').innerHTML='';return}
+  el.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}${kbHtml}<div id="res" class="mut" style="margin-top:10px"></div>`;
+  const q=el.querySelector('#q');
+  q.oninput=()=>{const v=q.value.trim().toUpperCase();updateKb(v);const res=el.querySelector('#res');if(!res)return;if(!v){res.innerHTML='';return}
     const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
-    $('#res').innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
+    res.innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
   updateKb('');
 }
 window.updateKb=function(v){const next=new Set();for(const r of routes){const rn=r.route.toUpperCase();if(rn.startsWith(v)&&rn.length>v.length)next.add(rn[v.length])}
@@ -741,8 +772,8 @@ async function annotateLastBus(specs,items){
 }
 let map=null,markers=[],mapLayer=null;
 const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-function ensureMap(){
-  const el=app.querySelector('#map');if(!el||!window.L)return null;
+function ensureMap(el){
+  el=el||app.querySelector('#map');if(!el||!window.L)return null;
   if(map&&map.getContainer()===el)return map;
   if(map){map.remove();map=null}
   userMarker=null;userCircle=null;markers=[];
@@ -883,10 +914,10 @@ async function drawRouteShape(stops,r,dir,token,fallbackLine){
     L.polyline(segs,{color:'#1f6fb8',weight:4,opacity:.9}).addTo(mapLayer);
   }catch(e){/* 冇真實形狀：保留站與站直線 */}
 }
-function drawMap(stops,r,dir){
-  const el=app.querySelector('#map');if(!el||!window.L)return;
+function drawMap(stops,r,dir,el){
+  el=el||app.querySelector('#map');if(!el||!window.L)return;
   const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){const w=el.closest('.mapwrap');if(w)w.style.display='none';else el.style.display='none';return}
-  if(!ensureMap())return;
+  if(!ensureMap(el))return;
   clearMapLayers();maybeStartGeoWatch();
   markers=pts.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${s.seq}</div>`,iconSize:[26,26]})}).addTo(mapLayer).bindPopup(`${s.seq}. ${esc(s.name)}`);
     m._seq=s.seq;m.on('click',()=>selectStop(s.seq));return m});
@@ -897,11 +928,11 @@ function drawMap(stops,r,dir){
   if(r)drawRouteShape(pts,r,dir,token,fallbackLine);
 }
 function selectStop(seq){
-  document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
-  const el=document.querySelector(`.stop[data-seq="${seq}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+  pageEl(tab).querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
+  const el=pageEl(tab).querySelector(`.stop[data-seq="${seq}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
 }
 window.flyToStop=function(seq){
-  document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
+  pageEl(tab).querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
   const st=curStops.find(x=>x.seq===seq);
   const m=markers.find(x=>x._seq===seq);
   if(map&&st&&st.lat&&st.lon){
@@ -919,22 +950,26 @@ window.flyNear=function(i,s){
 };
 window.openRoute=async function(r,dir,highlightSeq){
   recordRecent(r.route);
+  const owner=tab,ownerEl=pageEl(owner);
+  const token=(pageState[owner].token=(pageState[owner].token||0)+1);
   dir=dir||r.bound||'O';cur={r,dir};
   const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
   const from=dir===baseDir?r.orig:r.dest,to=dir===baseDir?r.dest:r.orig;
-  app.innerHTML=`<div class="row"><button class="ghost" onclick="setTab('${tab}')">‹ 返回</button>
+  ownerEl.innerHTML=`<div class="row"><button class="ghost" onclick="goBack('${owner}')">‹ 返回</button>
     <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2></div>
     <div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>
     ${r.co!=='nlb'?`<div class="row"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button>
     <button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
     ${mapHtml()}<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div><div id="stops">載入車站中…</div>`;
+  Object.assign(pageState[owner],{init:true,kind:'detail',refresh:null,mapRedraw:null,geo:true});
   curStops=[];
-  ensureMap();maybeStartGeoWatch();
+  if(tab===owner){app=ownerEl;clearInterval(timer);ensureMap(ownerEl.querySelector('#map'));maybeStartGeoWatch()}
   const faresP=loadFares().catch(()=>{});
-  let stops;try{stops=await routeStops(r,dir)}catch(e){$('#stops').innerHTML='載入失敗，請再試';return}
+  let stops;try{stops=await routeStops(r,dir)}catch(e){const se=ownerEl.querySelector('#stops');if(se&&pageState[owner].token===token)se.innerHTML='載入失敗，請再試';return}
   await faresP;
-  if(!stops.length){$('#stops').innerHTML='此方向無車站資料';return}
-  drawMap(stops,r,dir);
+  if(!stops.length){const se=ownerEl.querySelector('#stops');if(se&&pageState[owner].token===token)se.innerHTML='此方向無車站資料';return}
+  pageState[owner].mapRedraw=()=>{app=ownerEl;cur={r,dir};curStops=stops;drawMap(stops,r,dir,ownerEl.querySelector('#map'))};
+  if(tab===owner){app=ownerEl;drawMap(stops,r,dir,ownerEl.querySelector('#map'))}
   // 聯營夥伴：對齊車站（最近距離）
   const partners=jointPartners(r);
   let partner=null,pDir=null,pMatch=new Map();
@@ -972,9 +1007,10 @@ window.openRoute=async function(r,dir,highlightSeq){
       await annotateLastBus([{co:r.co,route:r.route,dir,service:r.service||1,seq:s.seq},
         partner?{co:partner.co,route:partner.route,dir:pDir,service:partner.service||1,seq:pm?pm.seq:s.seq}:null],list);
     }));
-    if(!cur||cur.r!==r)return;
+    const stopsEl=ownerEl.querySelector('#stops');
+    if(!stopsEl||pageState[owner].token!==token||pageState[owner].kind!=='detail')return;
     curStops=stops;
-    $('#stops').innerHTML=stops.map((s,idx)=>{
+    stopsEl.innerHTML=stops.map((s,idx)=>{
       const list=items.get(s.seq)||[];
       const fare=s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
         :fareAt(r.co,r.route,dir,r.service||1,s.seq);
@@ -987,9 +1023,10 @@ window.openRoute=async function(r,dir,highlightSeq){
         <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
   }
+  pageState[owner].refresh=()=>{cur={r,dir};curStops=stops;return renderEtas()};
   await renderEtas();
-  if(highlightSeq)selectStop(highlightSeq);
-  clearInterval(timer);timer=setInterval(renderEtas,30000);
+  if(highlightSeq&&tab===owner)selectStop(highlightSeq);
+  if(tab===owner){clearInterval(timer);timer=setInterval(renderEtas,30000)}
 };
 
 async function stopRoutes(s){
@@ -1025,13 +1062,16 @@ async function fillNearRoutes(near){
   }
 }
 async function viewNear(){
-  app.innerHTML=`<h2>附近車站</h2>${mapHtml()}<div id="nearBody"><div class="mut">定位中…</div></div>
+  const el=pageEl('near');app=el;
+  const token=(pageState.near.token=(pageState.near.token||0)+1);
+  Object.assign(pageState.near,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:true});
+  el.innerHTML=`<h2>附近車站</h2>${mapHtml()}<div id="nearBody"><div class="mut">定位中…</div></div>
     <div class="card"><div class="mut">或搜尋車站名</div><input id="sq" placeholder="車站名" style="margin-top:8px"><div id="sres"></div></div>`;
-  ensureMap();maybeStartGeoWatch();
-  $('#sq').oninput=async e=>{const v=e.target.value.trim();if(v.length<2){$('#sres').innerHTML='';return}
+  ensureMap(el.querySelector('#map'));maybeStartGeoWatch();
+  el.querySelector('#sq').oninput=async e=>{const v=e.target.value.trim();const sres=el.querySelector('#sres');if(!sres)return;if(v.length<2){sres.innerHTML='';return}
     const idx=await loadStops();const rs=idx.filter(s=>isBusStop(s)&&s[1].includes(v)).slice(0,20);
-    $('#sres').innerHTML=rs.map(s=>`<div class="stop" onclick='openStop(${JSON.stringify(s)})'><div class="seq">📍</div><div>${esc(s[1])}</div></div>`).join('')||'找不到車站';};
-  if(!navigator.geolocation){$('#nearBody').innerHTML='此裝置不支援定位，請搜尋車站名。';return}
+    sres.innerHTML=rs.map(s=>`<div class="stop" onclick='openStop(${JSON.stringify(s)})'><div class="seq">📍</div><div>${esc(s[1])}</div></div>`).join('')||'找不到車站';};
+  if(!navigator.geolocation){el.querySelector('#nearBody').innerHTML='此裝置不支援定位，請搜尋車站名。';return}
   navigator.geolocation.getCurrentPosition(async pos=>{
     const{latitude:la,longitude:lo}=pos.coords;const idx=await loadStops();
     const dist=s=>{const R=6371000,dLa=(s[2]-la)*Math.PI/180,dLo=(s[3]-lo)*Math.PI/180;
@@ -1041,19 +1081,27 @@ async function viewNear(){
     for(const s of raw){if(!groups.has(s[1]))groups.set(s[1],[]);groups.get(s[1]).push(s)}
     const near=[...groups.entries()].map(([name,members])=>({name,members,dist:members[0][4],lat:members[0][2],lon:members[0][3]}))
       .sort((a,b)=>a.dist-b.dist).slice(0,20);
-    $('#nearBody').innerHTML=(near.length?near.map((g,i)=>
+    const nb=el.querySelector('#nearBody');
+    if(!nb||pageState.near.token!==token||pageState.near.kind!=='list')return;
+    nb.innerHTML=(near.length?near.map((g,i)=>
       `<div class="stop" onclick='flyNear(${i},${JSON.stringify([g.members[0][0],g.name,g.lat,g.lon])})'><div class="seq">${i+1}</div><div style="flex:1">${esc(g.name)}<div class="mut">約 ${Math.round(g.dist)} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" style="align-self:flex-start;height:44px;flex:none" onclick='event.stopPropagation();openStop(${JSON.stringify(g.members.map(m=>m.slice(0,4)))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
     userPos={lat:la,lon:lo,acc:pos.coords.accuracy||0};store.set('hkbus-last-pos',userPos);
-    if(ensureMap()){map.setView([la,lo],16);clearMapLayers();startGeoWatch();
-      markers=near.map((g,i)=>L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(mapLayer).bindPopup(esc(g.name)));}
+    pageState.near.mapRedraw=()=>{app=el;
+      if(ensureMap(el.querySelector('#map'))){map.setView([la,lo],16);clearMapLayers();
+        markers=near.map((g,i)=>L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(mapLayer).bindPopup(esc(g.name)));}};
+    if(tab==='near'){app=el;pageState.near.mapRedraw();startGeoWatch()}
     fillNearRoutes(near);
-  },()=>{const nb=$('#nearBody');if(nb&&!nb.querySelector('.stop'))nb.innerHTML='<div class="mut">定位被拒絕或失敗，請用下面搜尋車站名。</div>';ensureMap()},{timeout:10000,maximumAge:60000});
+  },()=>{const nb=el.querySelector('#nearBody');if(nb&&!nb.querySelector('.stop'))nb.innerHTML='<div class="mut">定位被拒絕或失敗，請用下面搜尋車站名。</div>';if(tab==='near')ensureMap(el.querySelector('#map'))},{timeout:10000,maximumAge:60000});
 }
 window.openStop=async function(s){
+  const owner=tab,ownerEl=pageEl(owner);
+  const token=(pageState[owner].token=(pageState[owner].token||0)+1);
+  Object.assign(pageState[owner],{init:true,kind:'board',refresh:null,mapRedraw:null,geo:false});
+  clearInterval(timer);stopGeoWatch();
   const members=Array.isArray(s[0])?s:[s];
   const name=members[0][1];
-  app.innerHTML=`<div class="row"><button class="ghost" onclick="setTab('near')">‹ 返回</button><h2 style="margin:0">${esc(name)}</h2></div><div id="board">載入到站牌中…</div>`;
+  ownerEl.innerHTML=`<div class="row"><button class="ghost" onclick="goBack('${owner}')">‹ 返回</button><h2 style="margin:0">${esc(name)}</h2></div><div id="board">載入到站牌中…</div>`;
   async function memberRows([id]){
     const isKmb=/^[0-9A-F]{16}$/i.test(id);let rows=[];
     try{
@@ -1090,7 +1138,8 @@ window.openStop=async function(s){
       await annotateLastBus([{co:r.co,route:r.route,dir:r.dir,service:1,seq:r.seq},
         r.jointPartner?{co:r.jointPartner.co,route:r.jointPartner.route,dir:r.jointPartner.dir,service:r.jointPartner.service||1,seq:r.jointPartner.seq}:null],r.items);
     }));
-    const board=$('#board');if(!board)return;
+    const board=ownerEl.querySelector('#board');
+    if(!board||pageState[owner].token!==token||pageState[owner].kind!=='board')return;
     board.innerHTML=rows.length?rows.map(r=>{
       const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,orig:'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,jointPartner:r.jointPartner||null};
       if(r.dir==='I')fav.orig=r.dest;
@@ -1101,12 +1150,23 @@ window.openStop=async function(s){
       <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
-  await render();clearInterval(timer);timer=setInterval(render,30000);
+  pageState[owner].refresh=render;
+  await render();
+  if(tab===owner){clearInterval(timer);timer=setInterval(render,30000)}
 };
-// iOS 主畫面模式有時 layout viewport 高過可見畫面，fixed bottom 會跌出畫面外；用 visualViewport 校正
+// iOS 主畫面模式有時 layout viewport 高過可見畫面，fixed bottom 會跌出畫面外；用 visualViewport 校正。
+// 但 vv.height 本身已排除底部 safe-area，nav padding 又計一次 safe-area，
+// 兩者重複會令三粒掣高咗一截唔貼底，所以校正量要扣返 safe-area，只留 safe-area 貼底。
 (function(){const nav=document.querySelector('nav');if(!nav)return;
+const probe=document.createElement('div');
+probe.style.cssText='position:fixed;left:0;bottom:0;width:0;height:0;padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';
+document.body.appendChild(probe);
 function syncNav(){const vv=window.visualViewport;let b=0;
-if(vv)b=Math.max(0,Math.round(window.innerHeight-(vv.height+vv.offsetTop)));
+if(vv&&vv.height>window.innerHeight*0.75){ // 鍵盤彈起 vv 大幅縮細，唔好推 nav 上去
+  const safe=parseFloat(getComputedStyle(probe).paddingBottom)||0;
+  b=Math.max(0,Math.round(window.innerHeight-(vv.height+vv.offsetTop)-safe));
+  if(b<=2)b=0;
+}
 nav.style.bottom=b+'px';document.documentElement.style.setProperty('--navpad',(84+b)+'px');}
 syncNav();
 if(window.visualViewport){visualViewport.addEventListener('resize',syncNav);visualViewport.addEventListener('scroll',syncNav)}
