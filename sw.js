@@ -1,7 +1,7 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v5';
+const CACHE='hkbus-v6';
 const TILE_CACHE='hkbus-tiles-v4';
 const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json',
   'icon-192.png','icon-512.png','apple-touch-icon.png',
@@ -84,6 +84,23 @@ self.addEventListener('fetch',e=>{
       const res=await fetch(req);
       if(res.ok)cache.put(req,res.clone()).catch(()=>{});
       return res;
+    })());
+    return;
+  }
+
+  // 路線真實形狀（hkbus.app route-waypoints）：stale-while-revalidate，離線用返已載入嘅形狀
+  if(url.hostname==='hkbus.github.io'){
+    e.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const hit=await cache.match(req);
+      const network=fetch(req).then(res=>{
+        if(res.ok)cache.put(req,res.clone()).catch(()=>{});
+        return res;
+      }).catch(()=>null);
+      if(hit){e.waitUntil(network);return hit}
+      const res=await network;
+      if(res)return res;
+      throw new Error('offline and not cached: '+req.url);
     })());
     return;
   }

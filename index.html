@@ -544,7 +544,81 @@ window.toggleMapFixed=function(){const f=!mapFixed();store.set('hkbus-map-fixed'
   document.querySelectorAll('.mapwrap').forEach(w=>w.classList.toggle('free',!f));
   document.querySelectorAll('.maptoggle').forEach(b=>b.textContent=f?'📌 固定於上方':'↕ 隨畫面滑動');
   if(map)setTimeout(()=>map.invalidateSize(),50)};
-function drawMap(stops,selSeq){
+// 路線真實形狀（hkbus.app route-waypoints，源自運輸署 CSDI 數據；HK Bus Crawling@2021, https://github.com/hkbus/route-waypoints）
+// shapes.json 係由 data.hkbus.app/routeFareList 抽出嘅對照表：公司|路線|方向(|班次) -> {gtfsId}-{O|I}，
+// 開路線地圖先 lazy load；每條形狀 GeoJSON 再按需由 hkbus.github.io/route-waypoints 拎（gzip 約 7–12KB）。
+let shapesIdx=null,shapesP=null,mapShapeToken=0;
+function loadShapes(){
+  if(shapesIdx)return Promise.resolve(shapesIdx);
+  if(!shapesP)shapesP=j('shapes.json').then(d=>shapesIdx=d).catch(()=>shapesIdx={});
+  return shapesP;
+}
+function shapeIdFor(r,dir){
+  if(!shapesIdx||!r)return null;
+  if(r.co==='kmb')return shapesIdx[`kmb|${r.route}|${dir}|${r.service||1}`]||shapesIdx[`kmb|${r.route}|${dir}|1`]||null;
+  if(r.co==='ctb')return shapesIdx[`ctb|${r.route}|${dir}`]||null;
+  if(r.co==='nlb')return shapesIdx[`nlb|${r.nlbId}`]||null;
+  return null;
+}
+function simplifyLine(pts,tol){
+  // Douglas-Peucker（迭代版），pts 為 [lat,lon]，tol 以度計（約 5 米）
+  if(pts.length<3)return pts;
+  const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;
+  const stack=[[0,pts.length-1]];
+  while(stack.length){
+    const[a,b]=stack.pop();let dMax=0,idx=-1;
+    const[ay,ax]=pts[a],[by,bx]=pts[b];
+    const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+    for(let i=a+1;i<b;i++){
+      const[py,px]=pts[i];
+      let d;
+      if(!len2)d=Math.hypot(px-ax,py-ay);
+      else{const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len2));d=Math.hypot(px-(ax+t*dx),py-(ay+t*dy))}
+      if(d>dMax){dMax=d;idx=i}
+    }
+    if(idx>0&&dMax>tol){keep[idx]=1;stack.push([a,idx],[idx,b])}
+  }
+  return pts.filter((_,i)=>keep[i]);
+}
+function shapeSegments(geo){
+  const coords=geo&&geo.coordinates;if(!coords)return[];
+  const lines=geo.type==='LineString'?[coords]:geo.type==='MultiLineString'?coords:[];
+  const out=[];
+  for(const line of lines){
+    const pts=[];
+    for(const p of line){
+      if(!Array.isArray(p)||p.length<2)continue;
+      const pt=[+p[1],+p[0]];
+      const last=pts[pts.length-1];
+      if(!last||last[0]!==pt[0]||last[1]!==pt[1])pts.push(pt);
+    }
+    if(pts.length>1)out.push(simplifyLine(pts,0.00005));
+  }
+  return out;
+}
+function distM(a,b){return Math.hypot((a[1]-b[1])*100000,(a[0]-b[0])*111000)}
+async function drawRouteShape(stops,r,dir,token,fallbackLine){
+  try{
+    await loadShapes();
+    const id=shapeIdFor(r,dir);if(!id)throw new Error('no shape');
+    const res=await fetch(`https://hkbus.github.io/route-waypoints/${id}.json`);
+    if(!res.ok)throw new Error(res.status);
+    const geo=(await res.json()).features?.[0]?.geometry;
+    let segs=shapeSegments(geo);
+    if(!segs.length)throw new Error('empty shape');
+    // 方向核對：形狀起點要近第一站、終點近尾站；掉轉咗就反轉，兩樣都唔啱就棄用
+    const first=[stops[0].lat,stops[0].lon],last=[stops[stops.length-1].lat,stops[stops.length-1].lon];
+    const s0=segs[0][0],s1=segs[segs.length-1][segs[segs.length-1].length-1];
+    if(distM(s0,first)>1500||distM(s1,last)>1500){
+      if(distM(s0,last)<=1500&&distM(s1,first)<=1500)segs=segs.slice().reverse().map(s=>s.slice().reverse());
+      else throw new Error('shape mismatch');
+    }
+    if(token!==mapShapeToken||!map||!mapLayer)return;
+    if(fallbackLine)mapLayer.removeLayer(fallbackLine);
+    L.polyline(segs,{color:'#1f6fb8',weight:4,opacity:.9}).addTo(mapLayer);
+  }catch(e){/* 冇真實形狀：保留站與站直線 */}
+}
+function drawMap(stops,r,dir){
   const el=$('#map');if(!el||!window.L)return;
   const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){const w=el.closest('.mapwrap');if(w)w.style.display='none';else el.style.display='none';return}
   if(!ensureMap())return;
@@ -552,11 +626,10 @@ function drawMap(stops,selSeq){
   markers=pts.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${s.seq}</div>`,iconSize:[26,26]})}).addTo(mapLayer).bindPopup(`${s.seq}. ${esc(s.name)}`);
     m._seq=s.seq;m.on('click',()=>selectStop(s.seq));return m});
   map.fitBounds(pts.map(s=>[s.lat,s.lon]),{padding:[25,25]});
-  // OSRM 道路線（估算，僅供參考）
-  const coords=pts.filter((_,i)=>i%Math.max(1,Math.floor(pts.length/25))===0||i===pts.length-1).map(s=>`${s.lon},${s.lat}`).join(';');
-  setTimeout(()=>fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=simplified&geometries=geojson`).then(r=>r.json()).then(d=>{
-    const g=d.routes&&d.routes[0]&&d.routes[0].geometry;if(g&&map&&mapLayer)L.geoJSON(g,{style:{color:'#1f6fb8',weight:4}}).addTo(mapLayer);
-  }).catch(()=>{}),600);
+  // 先畫站與站直線（虛線）做 fallback，真實形狀載入後換走
+  const fallbackLine=L.polyline(pts.map(s=>[s.lat,s.lon]),{color:'#7fa8c9',weight:3,dashArray:'6 6',opacity:.8}).addTo(mapLayer);
+  const token=++mapShapeToken;
+  if(r)drawRouteShape(pts,r,dir,token,fallbackLine);
 }
 function selectStop(seq){
   document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
@@ -589,14 +662,14 @@ window.openRoute=async function(r,dir,highlightSeq){
     <div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>
     ${r.co!=='nlb'?`<div class="row"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button>
     <button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
-    ${mapHtml()}<div class="mut">路線地圖為估算，僅供參考</div><div id="stops">載入車站中…</div>`;
+    ${mapHtml()}<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div><div id="stops">載入車站中…</div>`;
   curStops=[];
   ensureMap();maybeStartGeoWatch();
   const faresP=loadFares().catch(()=>{});
   let stops;try{stops=await routeStops(r,dir)}catch(e){$('#stops').innerHTML='載入失敗，請再試';return}
   await faresP;
   if(!stops.length){$('#stops').innerHTML='此方向無車站資料';return}
-  drawMap(stops);
+  drawMap(stops,r,dir);
   // 聯營夥伴：對齊車站（最近距離）
   const partners=jointPartners(r);
   let partner=null,pDir=null,pMatch=new Map();
