@@ -224,7 +224,7 @@ function etaHtml(items){
   if(!list.length)return'—';
   const joint=new Set(list.map(x=>x.co)).size>1;
   const tag=x=>joint&&x.co?` · ${CO_SHORT[x.co]}`:'';
-  return etaText(list[0].t)+tag(list[0])+list.slice(1).map((x,i)=>`<small>${i===0?'下一班 ':''}${etaText(x.t)}${tag(x)}</small>`).join('');
+  return etaText(list[0].t)+tag(list[0])+list.slice(1).map((x,i)=>`<small>${i===0?'下一班 ':''}${x.est?'約 ':''}${etaText(x.t)}${tag(x)}${x.est?' · 估算':''}</small>`).join('');
 }
 const partnerStopsCache=new Map();
 async function partnerStops(p,pDir){
@@ -472,7 +472,53 @@ async function favEtaItems(f){
     }
   }
   if(partner)items.push(...await stopEtaItems({co:partner.co,route:partner.route,service:partner.service},{id:partner.stopId,seq:partner.seq},partner.dir));
+  if(items.filter(x=>x.t).length<3)await supplementThirdEta(f,items);
   return items;
+}
+// 九巴 ETA API 夜晚疏班時只回未來約一小時內班次（例如 5C/3D 頭段站只回兩班原定班次），
+// 第三班未入 API 窗口。用 hkbus 班次表（freq.json）核實仲有下一班出車，先補一班估算並標明。
+let freqP=null,freqData=null;
+function loadFreq(){
+  if(!freqP)freqP=j('freq.json').then(d=>freqData=d).catch(()=>freqData=null);
+  return freqP;
+}
+async function supplementThirdEta(f,items){
+  try{
+    const own=items.filter(x=>x.t&&x.co===f.co).sort((a,b)=>a.t<b.t?-1:1);
+    if(own.length!==2)return;
+    await loadFreq();if(!freqData)return;
+    const entry=freqData.freq[`${f.co}|${f.route}|${f.dir}|${f.service||1}`]
+      ||freqData.freq[`${f.co}|${f.route}|${f.dir}|1`];
+    if(!entry)return;
+    const now=new Date();
+    const hk=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hong_Kong',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(now);
+    const hp=Object.fromEntries(hk.map(p=>[p.type,p.value]));
+    const svcUtc=Date.UTC(+hp.year,+hp.month-1,+hp.day-(+hp.hour<4?1:0))-8*3600000;
+    const svc=new Date(svcUtc);
+    const svcHk=new Date(svcUtc+8*3600000);
+    const ymd=`${svcHk.getUTCFullYear()}${String(svcHk.getUTCMonth()+1).padStart(2,'0')}${String(svcHk.getUTCDate()).padStart(2,'0')}`;
+    const dayIdx=(freqData.holidays||[]).includes(ymd)?0:svcHk.getUTCDay();
+    const deps=[];
+    for(const [sid,periods] of Object.entries(entry)){
+      const days=freqData.days[sid];if(!days||days[dayIdx]!=='1')continue;
+      for(const [start,end,headway] of periods){
+        if(!headway){deps.push(start);continue}
+        for(let t=start;t<=end;t+=headway)deps.push(t);
+      }
+    }
+    deps.sort((a,b)=>a-b);
+    const lastEta=new Date(own[1].t);
+    const lastMin=(lastEta-svc)/60000;
+    // 搵最後一班 ETA 對應嘅出車時間（容許 ETA 比出車早少少），再拎下一班出車
+    let dep=null,next=null;
+    for(const d of deps){if(d<=lastMin+2)dep=d;else{next=d;break}}
+    if(dep===null||next===null)return;
+    const offset=lastMin-dep;
+    if(offset<-2||offset>90)return;
+    const thirdMin=next+offset;
+    if(thirdMin-lastMin<3||thirdMin-lastMin>60)return;
+    items.push({t:new Date(svc.getTime()+thirdMin*60000).toISOString(),co:f.co,est:true});
+  }catch(e){}
 }
 let map=null,markers=[],mapLayer=null;
 const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
