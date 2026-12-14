@@ -21,7 +21,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 .route b{font-size:20px}.dest{color:#b9cadd;font-size:14px}.co{font-size:12px;color:#ffd166}
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid #263c55;cursor:pointer}.stop.sel{background:#1d3550;border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
-.notify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px 52px;color:#9db4cc;font-size:14px}.notify>button{background:#1b2a3d;color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:#7ee2a8;font-size:13px}
+.favitem{border-bottom:1px solid #263c55}.favitem .stop{border-bottom:none;padding-bottom:2px}.notify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px 4px;color:#9db4cc;font-size:14px}.notify>button{background:#1b2a3d;color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:#7ee2a8;font-size:13px}
 .modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .modal{background:#182636;border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
 .modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
@@ -204,11 +204,11 @@ function viewFav(){
     $('#favList').innerHTML=list.map((f,i)=>{
       const times=(etas[i]||[]).filter(Boolean).slice(0,3);
       const dest=f.dir==='I'?f.orig:f.dest;
-      return `<div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
+      return `<div class="favitem"><div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
         <div>${esc(f.stopName)}<div class="mut">${esc(f.coName||'')} · 往 ${esc(dest||'')}</div></div>
         <div class="eta">${times.length?etaText(times[0]):'—'}${times[1]?`<small>下一班 ${etaText(times[1])}</small>`:''}</div>
         <button class="fav" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}`;
+        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}</div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
   render();clearInterval(timer);timer=setInterval(render,30000);
