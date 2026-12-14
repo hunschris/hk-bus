@@ -25,7 +25,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
 #map{height:300px;border-radius:16px;margin:10px 0;z-index:0}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}
+.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 </style>
 </head>
 <body>
@@ -243,6 +243,34 @@ window.openRoute=async function(r,dir,highlightSeq){
   if(highlightSeq)selectStop(highlightSeq);
   clearInterval(timer);timer=setInterval(renderEtas,30000);
 };
+
+async function stopRoutes(s){
+  const id=s[0];let rows=[];
+  try{
+    if(/^[0-9A-F]{16}$/i.test(id)){const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${id}`);
+      rows=d.data.map(e=>({route:e.route,dir:e.dir,seq:e.seq,co:'kmb',dest:e.dest_tc}));}
+    else{const d=await j(`https://rt.data.gov.hk/v1/transport/batch/stop-eta/CTB/${id}?lang=zh-hant`);
+      rows=(d.data||[]).map(e=>({route:e.route,dir:e.dir,seq:e.seq,co:'ctb',dest:e.dest||''}));}
+  }catch(e){}
+  const seen=new Map();
+  for(const r of rows){const k=r.co+'|'+r.route+'|'+r.dir;if(!seen.has(k))seen.set(k,r)}
+  return [...seen.values()].sort((a,b)=>a.route.localeCompare(b.route,'en',{numeric:true}));
+}
+window.openNearRoute=function(co,route,dir,seq){
+  const r=routes.find(x=>x.co===co&&x.route===route&&(x.bound||'O')===dir&&String(x.service||1)==='1')
+    ||routes.find(x=>x.co===co&&x.route===route);
+  if(r)openRoute(r,dir,seq);
+};
+async function fillNearRoutes(near){
+  for(let i=0;i<near.length;i+=6){
+    await Promise.all(near.slice(i,i+6).map(async(s,j)=>{
+      const el=document.getElementById('nr-'+(i+j));if(!el)return;
+      const rs=await stopRoutes(s);
+      if(!document.body.contains(el))return;
+      el.innerHTML=rs.length?rs.map(r=>`<button class="rchip" title="往 ${esc(r.dest)}" onclick="event.stopPropagation();openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">${esc(r.route)}</button>`).join(''):'';
+    }));
+  }
+}
 async function viewNear(){
   app.innerHTML=`<h2>附近車站</h2><div id="nearBody">定位中…</div>
     <div class="card"><div class="mut">或搜尋車站名</div><input id="sq" placeholder="車站名" style="margin-top:8px"><div id="sres"></div></div>`;
@@ -256,12 +284,13 @@ async function viewNear(){
       const a=Math.sin(dLa/2)**2+Math.cos(la*Math.PI/180)*Math.cos(s[2]*Math.PI/180)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(a))};
     const near=idx.map(s=>[...s,dist(s)]).filter(s=>s[4]<600).sort((a,b)=>a[4]-b[4]).slice(0,20);
     $('#nearBody').innerHTML='<div id="map"></div>'+(near.length?near.map((s,i)=>
-      `<div class="stop" onclick='flyNear(${i},${JSON.stringify(s.slice(0,4))})'><div class="seq">${i+1}</div><div>${esc(s[1])}<div class="mut">約 ${Math.round(s[4])} 米</div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(s.slice(0,4))})'>到站牌 ›</button></div>`).join('')
+      `<div class="stop" onclick='flyNear(${i},${JSON.stringify(s.slice(0,4))})'><div class="seq">${i+1}</div><div style="flex:1">${esc(s[1])}<div class="mut">約 ${Math.round(s[4])} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(s.slice(0,4))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
     if(window.L&&near.length){if(map)map.remove();map=L.map('map').setView([la,lo],16);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
       L.circleMarker([la,lo],{radius:7,color:'#ffd166'}).addTo(map).bindPopup('你嘅位置');
       markers=near.map((s,i)=>L.marker([s[2],s[3]],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(esc(s[1])));}
+    fillNearRoutes(near);
   },()=>{$('#nearBody').innerHTML='定位被拒絕或失敗，請用下面搜尋車站名。'},{timeout:10000});
 }
 window.openStop=async function(s){
