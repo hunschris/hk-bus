@@ -12,8 +12,8 @@
 <script>try{var __tm=JSON.parse(localStorage.getItem('hkbus-theme'));if(!['dark','light','auto'].includes(__tm))__tm='auto';document.documentElement.dataset.themeMode=__tm;document.documentElement.dataset.theme=__tm==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):__tm}catch(e){document.documentElement.dataset.themeMode='auto';document.documentElement.dataset.theme='dark'}</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{color-scheme:dark;--bg:#0e1622;--text:#eef4fb;--muted:#9db4cc;--dest:#b9cadd;--card:#182636;--input:#101d2c;--border:#33506e;--line:#263c55;--chip:#263c55;--chip2:#1b2a3d;--chip-active:#35597f;--sel:#1d3550;--nav:rgba(13,24,38,.96);--gold:#ffd166;--green:#7ee2a8;--fav-off:#8a97a8;--danger:#ff8a8a;--danger-border:#6e3333}
-html[data-theme="light"]{color-scheme:light;--bg:#eef3f8;--text:#14202e;--muted:#5b7186;--dest:#41586c;--card:#ffffff;--input:#ffffff;--border:#b9cbdc;--line:#d7e2ec;--chip:#e1ebf4;--chip2:#e8eff6;--chip-active:#c9dcee;--sel:#dcebf7;--nav:rgba(255,255,255,.96);--gold:#a96f00;--green:#0f7a45;--fav-off:#93a5b5;--danger:#c62828;--danger-border:#e0a3a3}
+:root{color-scheme:dark;--bg:#0e1622;--text:#eef4fb;--muted:#9db4cc;--dest:#b9cadd;--card:#182636;--input:#101d2c;--border:#33506e;--line:#263c55;--chip:#263c55;--chip2:#1b2a3d;--chip-active:#35597f;--sel:#1d3550;--nav:rgba(13,24,38,.96);--gold:#ffd166;--green:#7ee2a8;--fav-off:#8a97a8;--danger:#ff8a8a;--danger-border:#6e3333;--warn-bg:#4a3510}
+html[data-theme="light"]{color-scheme:light;--bg:#eef3f8;--text:#14202e;--muted:#5b7186;--dest:#41586c;--card:#ffffff;--input:#ffffff;--border:#b9cbdc;--line:#d7e2ec;--chip:#e1ebf4;--chip2:#e8eff6;--chip-active:#c9dcee;--sel:#dcebf7;--nav:rgba(255,255,255,.96);--gold:#a96f00;--green:#0f7a45;--fav-off:#93a5b5;--danger:#c62828;--danger-border:#e0a3a3;--warn-bg:#fff3d6}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .theme-switch{display:flex;background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:3px;gap:2px;flex:none;margin-top:2px}
 .theme-switch button{background:transparent;color:var(--muted);padding:5px 9px;font-size:12px;border-radius:999px;white-space:nowrap}
@@ -48,8 +48,8 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .eta{margin-left:auto;text-align:right;color:var(--green);font-weight:600;white-space:nowrap}.eta small{display:block;color:var(--muted);font-weight:400}
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:var(--nav);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
-.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:var(--muted);font-size:13px}#offlineBar{display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:#4a3510;color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
+.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:52px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+.mut{color:var(--muted);font-size:13px}#offlineBar{display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
 </style>
 </head>
 <body>
@@ -370,8 +370,43 @@ async function favEtaItems(f){
   return items;
 }
 let map=null,markers=[];
+let userPos=null,userMarker=null,userCircle=null,geoWatchId=null;
+function drawUserLocation(){
+  if(!map||!window.L||!userPos)return;
+  if(map.getContainer&&!document.body.contains(map.getContainer()))return;
+  const ll=[userPos.lat,userPos.lon];
+  if(userCircle)userCircle.setLatLng(ll).setRadius(userPos.acc||0);
+  else userCircle=L.circle(ll,{radius:userPos.acc||0,color:'#0a84ff',weight:1,fillColor:'#0a84ff',fillOpacity:.15}).addTo(map);
+  if(userMarker)userMarker.setLatLng(ll);
+  else userMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(map).bindPopup('你嘅位置');
+  if(userMarker.bringToFront)userMarker.bringToFront();
+}
+function onGeoPos(pos){
+  userPos={lat:pos.coords.latitude,lon:pos.coords.longitude,acc:pos.coords.accuracy||0};
+  drawUserLocation();
+}
+function startGeoWatch(){
+  if(geoWatchId!==null||!navigator.geolocation)return;
+  geoWatchId=navigator.geolocation.watchPosition(onGeoPos,()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+function maybeStartGeoWatch(){
+  if(!navigator.geolocation||geoWatchId!==null)return;
+  if(navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(st=>{
+      if(st.state==='granted')startGeoWatch();
+      st.onchange=()=>{if(st.state==='granted')startGeoWatch()};
+    }).catch(()=>startGeoWatch());
+  }else startGeoWatch();
+}
+window.locateMe=function(){
+  if(!navigator.geolocation||!map)return;
+  const fly=()=>{if(userPos&&map)map.flyTo([userPos.lat,userPos.lon],Math.max(map.getZoom()||16,17),{duration:1.2})};
+  startGeoWatch();
+  if(userPos){fly();return}
+  navigator.geolocation.getCurrentPosition(pos=>{onGeoPos(pos);fly()},()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+};
 function mapFixed(){return store.get('hkbus-map-fixed',true)!==false}
-function mapHtml(){const f=mapFixed();return `<div class="mapwrap${f?'':' free'}"><div id="map"></div><button class="maptoggle" onclick="toggleMapFixed()" title="切換地圖固定／隨畫面滑動">${f?'📌 固定於上方':'↕ 隨畫面滑動'}</button></div>`}
+function mapHtml(){const f=mapFixed();return `<div class="mapwrap${f?'':' free'}"><div id="map"></div><button class="maptoggle" onclick="toggleMapFixed()" title="切換地圖固定／隨畫面滑動">${f?'📌 固定於上方':'↕ 隨畫面滑動'}</button><button class="locbtn" onclick="locateMe()" title="飛去自己位置">🎯 定位</button></div>`}
 window.toggleMapFixed=function(){const f=!mapFixed();store.set('hkbus-map-fixed',f);
   document.querySelectorAll('.mapwrap').forEach(w=>w.classList.toggle('free',!f));
   document.querySelectorAll('.maptoggle').forEach(b=>b.textContent=f?'📌 固定於上方':'↕ 隨畫面滑動');
@@ -380,7 +415,9 @@ function drawMap(stops,selSeq){
   const el=$('#map');if(!el||!window.L)return;
   const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){const w=el.closest('.mapwrap');if(w)w.style.display='none';else el.style.display='none';return}
   if(map){map.remove();map=null}
+  userMarker=null;userCircle=null;
   map=L.map(el);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+  drawUserLocation();maybeStartGeoWatch();
   markers=pts.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${s.seq}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(`${s.seq}. ${esc(s.name)}`);
     m._seq=s.seq;m.on('click',()=>selectStop(s.seq));return m});
   map.fitBounds(pts.map(s=>[s.lat,s.lon]),{padding:[25,25]});
@@ -524,9 +561,10 @@ async function viewNear(){
     $('#nearBody').innerHTML=mapHtml()+(near.length?near.map((g,i)=>
       `<div class="stop" onclick='flyNear(${i},${JSON.stringify([g.members[0][0],g.name,g.lat,g.lon])})'><div class="seq">${i+1}</div><div style="flex:1">${esc(g.name)}<div class="mut">約 ${Math.round(g.dist)} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" style="align-self:flex-start;height:44px;flex:none" onclick='event.stopPropagation();openStop(${JSON.stringify(g.members.map(m=>m.slice(0,4)))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
-    if(window.L&&near.length){if(map)map.remove();map=L.map('map').setView([la,lo],16);
+    userPos={lat:la,lon:lo,acc:pos.coords.accuracy||0};
+    if(window.L){if(map)map.remove();userMarker=null;userCircle=null;map=L.map('map').setView([la,lo],16);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
-      L.circleMarker([la,lo],{radius:7,color:'#ffd166'}).addTo(map).bindPopup('你嘅位置');
+      drawUserLocation();startGeoWatch();
       markers=near.map((g,i)=>L.marker([g.lat,g.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(esc(g.name)));}
     fillNearRoutes(near);
   },()=>{$('#nearBody').innerHTML='定位被拒絕或失敗，請用下面搜尋車站名。'},{timeout:10000});
