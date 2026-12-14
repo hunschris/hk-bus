@@ -1,6 +1,110 @@
-self.addEventListener('install',e=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{if(e.request.mode==='navigate')e.respondWith(fetch(e.request,{cache:'no-store'}).catch(()=>fetch(e.request)))});
+// 香港巴士到站 — 離線模式 + 推送通知
+// HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
+// app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
+const CACHE='hkbus-v2';
+const TILE_CACHE='hkbus-tiles-v1';
+const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json',
+  'icon-192.png','icon-512.png','apple-touch-icon.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
+const API_HOSTS=['data.etabus.gov.hk','rt.data.gov.hk'];
+
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE)
+    .then(c=>Promise.allSettled(PRECACHE.map(u=>c.add(u))))
+    .then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys()
+    .then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k!==TILE_CACHE).map(k=>caches.delete(k))))
+    .then(()=>self.clients.claim()));
+});
+
+async function putWithTime(cache,req,res){
+  try{
+    const body=await res.clone().arrayBuffer();
+    const headers=new Headers(res.headers);
+    headers.set('x-hkbus-cached-at',String(Date.now()));
+    await cache.put(req,new Response(body,{status:res.status,statusText:res.statusText,headers}));
+  }catch(_){}
+}
+async function offlineCopy(res){
+  const body=await res.clone().arrayBuffer();
+  const headers=new Headers(res.headers);
+  headers.set('x-hkbus-offline','1');
+  return new Response(body,{status:res.status,statusText:res.statusText,headers});
+}
+
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+
+  // 頁面：network-first 拎最新版，成功順手更新 cache，冇網先用 cache 開 app
+  if(req.mode==='navigate'){
+    e.respondWith((async()=>{
+      try{
+        const res=await fetch(req,{cache:'no-store'});
+        const cache=await caches.open(CACHE);
+        putWithTime(cache,'index.html',res.clone());
+        return res;
+      }catch(_){
+        const cache=await caches.open(CACHE);
+        return (await cache.match('index.html'))||(await cache.match('./'))||
+          new Response('離線，而且未有已儲存嘅版本，請連接網絡開一次。',
+            {headers:{'Content-Type':'text/plain; charset=utf-8'}});
+      }
+    })());
+    return;
+  }
+
+  // 巴士 API（路線/逐站/ETA）：network-first，冇網回上次資料 + 離線標記
+  if(API_HOSTS.includes(url.hostname)){
+    e.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      try{
+        const res=await fetch(req);
+        if(res.ok)putWithTime(cache,req,res.clone());
+        return res;
+      }catch(err){
+        const hit=await cache.match(req);
+        if(hit)return offlineCopy(hit);
+        throw err;
+      }
+    })());
+    return;
+  }
+
+  // 地圖磚：cache-first（睇過嘅範圍離線都顯示到）
+  if(url.hostname==='tile.openstreetmap.org'){
+    e.respondWith((async()=>{
+      const cache=await caches.open(TILE_CACHE);
+      const hit=await cache.match(req);
+      if(hit)return hit;
+      const res=await fetch(req);
+      if(res.ok)cache.put(req,res.clone()).catch(()=>{});
+      return res;
+    })());
+    return;
+  }
+
+  // 同源資產（json/icon/manifest）同 Leaflet CDN：stale-while-revalidate
+  if(url.origin===self.location.origin||url.hostname==='unpkg.com'){
+    e.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const hit=await cache.match(req);
+      const network=fetch(req).then(res=>{
+        if(res.ok)putWithTime(cache,req,res.clone());
+        return res;
+      }).catch(()=>null);
+      if(hit){e.waitUntil(network);return hit}
+      const res=await network;
+      if(res)return res;
+      throw new Error('offline and not cached: '+req.url);
+    })());
+  }
+});
+
 self.addEventListener('push',e=>{
   let d={title:'🚌 巴士到站通知',body:'',url:'https://hunschris.github.io/hk-bus/'};
   try{d={...d,...e.data.json()}}catch(_){}

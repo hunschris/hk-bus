@@ -9,39 +9,52 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>香港巴士到站</title>
+<script>try{var __tm=JSON.parse(localStorage.getItem('hkbus-theme'));if(!['dark','light','auto'].includes(__tm))__tm='auto';document.documentElement.dataset.themeMode=__tm;document.documentElement.dataset.theme=__tm==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):__tm}catch(e){document.documentElement.dataset.themeMode='auto';document.documentElement.dataset.theme='dark'}</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}html{min-height:100dvh}body{min-height:100dvh;margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0e1622;color:#eef4fb;padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
-header{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}h1{font-size:22px;margin:0}.sub{color:#9db4cc;font-size:13px;margin-top:3px}
-main{padding:8px 14px}.card{background:#182636;border-radius:16px;padding:14px;margin:10px 0}
-input{width:100%;padding:13px;border-radius:12px;border:1px solid #33506e;background:#101d2c;color:#fff;font-size:17px}
+:root{color-scheme:dark;--bg:#0e1622;--text:#eef4fb;--muted:#9db4cc;--dest:#b9cadd;--card:#182636;--input:#101d2c;--border:#33506e;--line:#263c55;--chip:#263c55;--chip2:#1b2a3d;--chip-active:#35597f;--sel:#1d3550;--nav:rgba(13,24,38,.96);--gold:#ffd166;--green:#7ee2a8;--fav-off:#8a97a8;--danger:#ff8a8a;--danger-border:#6e3333}
+html[data-theme="light"]{color-scheme:light;--bg:#eef3f8;--text:#14202e;--muted:#5b7186;--dest:#41586c;--card:#ffffff;--input:#ffffff;--border:#b9cbdc;--line:#d7e2ec;--chip:#e1ebf4;--chip2:#e8eff6;--chip-active:#c9dcee;--sel:#dcebf7;--nav:rgba(255,255,255,.96);--gold:#a96f00;--green:#0f7a45;--fav-off:#93a5b5;--danger:#c62828;--danger-border:#e0a3a3}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.theme-switch{display:flex;background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:3px;gap:2px;flex:none;margin-top:2px}
+.theme-switch button{background:transparent;color:var(--muted);padding:5px 9px;font-size:12px;border-radius:999px;white-space:nowrap}
+.theme-switch button.on{background:#1f6fb8;color:#fff}
+html[data-theme="dark"] .leaflet-tile-pane{filter:invert(90%) hue-rotate(180deg) brightness(.92) contrast(.9)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
+.leaflet-bar a{background:var(--card);color:var(--text);border-bottom-color:var(--line)}
+.leaflet-container .leaflet-control-attribution{background:var(--nav);color:var(--muted)}
+.leaflet-container .leaflet-control-attribution a{color:var(--muted)}
+*{box-sizing:border-box}html{min-height:100dvh}body{min-height:100dvh;margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+header{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+main{padding:8px 14px}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--border);background:var(--input);color:var(--text);font-size:17px}
 button{border:0;border-radius:999px;padding:9px 15px;background:#1f6fb8;color:#fff;font-size:15px}
-button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.route{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:#182636;border-radius:14px;padding:13px;margin:8px 0;color:#eef4fb}
-.route b{font-size:20px}.dest{color:#b9cadd;font-size:14px}.co{font-size:12px;color:#ffd166}
-.stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid #263c55;cursor:pointer}.stop.sel{background:#1d3550;border-radius:10px}
+button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.route{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:14px;padding:13px;margin:8px 0;color:var(--text)}
+.route b{font-size:20px}.dest{color:var(--dest);font-size:14px}.co{font-size:12px;color:var(--gold)}
+.stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
-.favitem{border-bottom:1px solid #263c55}.favitem .stop{border-bottom:none;padding-bottom:2px}.notify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px 4px;color:#9db4cc;font-size:14px}.notify>button{background:#1b2a3d;color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:#7ee2a8;font-size:13px}
+.favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none;padding-bottom:2px}
+#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.notify>button{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:var(--green);font-size:13px}
 .modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-.modal{background:#182636;border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
+.modal{background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
 .modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
-.modal input[type=time]{width:auto;background:#1b2a3d;color:#fff;border:1px solid #33506e;border-radius:10px;padding:8px 12px;font-size:18px}
+.modal input[type=time]{width:auto;background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:18px}
 .dayrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.daychip{background:#263c55;color:#9db4cc;border:1px solid #33506e;border-radius:999px;padding:8px 0;width:44px;text-align:center;font-size:15px}
+.daychip{background:var(--chip);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:8px 0;width:44px;text-align:center;font-size:15px}
 .daychip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}
 .daychip.every{width:auto;padding:8px 18px}
 .modal .actions{display:flex;gap:10px;margin-top:16px}.modal .actions button{flex:1;padding:12px 0}
-.modal .danger{background:none;color:#ff8a8a;border:1px solid #6e3333}
-.eta{margin-left:auto;text-align:right;color:#7ee2a8;font-weight:600;white-space:nowrap}.eta small{display:block;color:#9db4cc;font-weight:400}
-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
-nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
-.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:rgba(13,24,38,.9);color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#8a97a8;background:none;font-size:20px;padding:4px}.fav.on{color:#ffd166}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:#263c55;color:#eef4fb;padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:#35597f}.kb .wide{grid-column:span 2}
+.modal .danger{background:none;color:var(--danger);border:1px solid var(--danger-border)}
+.eta{margin-left:auto;text-align:right;color:var(--green);font-weight:600;white-space:nowrap}.eta small{display:block;color:var(--muted);font-weight:400}
+nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:var(--nav);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
+nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
+.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+.mut{color:var(--muted);font-size:13px}#offlineBar{display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:#4a3510;color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
 </style>
 </head>
 <body>
-<header><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></header>
-<main id="app">載入路線中…</main>
+<header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div><div class="theme-switch" role="group" aria-label="主題"><button data-theme-mode="dark" onclick="setThemeMode('dark')">🌙 深色</button><button data-theme-mode="light" onclick="setThemeMode('light')">☀️ 淺色</button><button data-theme-mode="auto" onclick="setThemeMode('auto')">自動</button></div></header>
+<div id="offlineBar"></div><main id="app">載入路線中…</main>
 <nav>
 <button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
 </nav>
@@ -52,6 +65,13 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+function applyTheme(){const mode=store.get('hkbus-theme','auto');const eff=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode;
+  document.documentElement.dataset.theme=eff;document.documentElement.dataset.themeMode=mode;
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=eff==='dark'?'#0b3d66':'#eef3f8';
+  document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('on',b.dataset.themeMode===mode))}
+function setThemeMode(mode){store.set('hkbus-theme',mode);applyTheme()}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(store.get('hkbus-theme','auto')==='auto')applyTheme()});
+applyTheme();
 // 舊 #fav= 路線收藏匯入已停用（收藏改為收藏車站）
 if(location.hash.startsWith('#fav='))history.replaceState(null,'',location.pathname);
 function favKey(f){return [f.co,f.route,f.dir,f.service||1,f.stopId].join('|')}
@@ -153,7 +173,20 @@ window.removeFav=async function(i){
 function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,10):[]}
 function recordRecent(route){const r=String(route||'').trim().toUpperCase();if(!r)return;
   store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,10))}
-async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+let staleData=false,lastDataAt=+store.get('hkbus-last-update',0)||0;
+function fmtTime(t){return t?new Date(t).toLocaleTimeString('zh-HK',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—'}
+function isOffline(){return !navigator.onLine||staleData}
+function offlineNote(){return isOffline()?`離線，顯示上次資料 · 最後更新 ${fmtTime(lastDataAt)}`:null}
+function updateOfflineBar(){const el=$('#offlineBar');if(!el)return;const n=offlineNote();
+  el.textContent=n?'📴 '+n:'';el.classList.toggle('show',!!n)}
+window.addEventListener('offline',updateOfflineBar);
+window.addEventListener('online',()=>{staleData=false;updateOfflineBar();setTab(tab)});
+async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);
+  if(r.headers.get('x-hkbus-offline')){staleData=true;
+    const t=+r.headers.get('x-hkbus-cached-at');if(t)lastDataAt=t;updateOfflineBar()}
+  else if(/etabus|rt\.data\.gov\.hk/.test(u)){staleData=false;lastDataAt=Date.now();
+    store.set('hkbus-last-update',lastDataAt);updateOfflineBar()}
+  return r.json()}
 async function loadRoutes(){
   const [kmb,ctb,nlb]=await Promise.allSettled([
     j('https://data.etabus.gov.hk/v1/transport/kmb/route/'),
@@ -250,7 +283,7 @@ function viewFav(){
         <div class="eta">${etaHtml(times)}</div>
         <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
         ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}</div>`;
-    }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
+    }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
   }
   render();clearInterval(timer);timer=setInterval(render,30000);
 }
@@ -262,7 +295,7 @@ function viewRoute(){
   const recents=getRecents();
   const recentHtml=recents.length?`<div class="recent"><span class="mut">最近搜尋</span>`+
     recents.map(r=>`<button class="chip" onclick="searchRecent('${esc(r)}')">${esc(r)}</button>`).join('')+
-    `<button class="chip" style="background:none;color:#9db4cc" onclick="store.set('hkbus-recent',[]);viewRoute()">清除</button></div>`:'';
+    `<button class="chip" style="background:none;color:var(--muted)" onclick="store.set('hkbus-recent',[]);viewRoute()">清除</button></div>`:'';
   const kbBtn=k=>`<button data-key="${k}" onclick="kbPress('${k}')">${k}</button>`;
   const kbHtml='<div class="kb num">'+'1234567890'.split('').map(kbBtn).join('')+'</div>'+
     '<div class="kb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(kbBtn).join('')+
@@ -433,7 +466,7 @@ window.openRoute=async function(r,dir,highlightSeq){
         <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
         <div class="eta">${etaHtml(list)}</div>
         <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`;
-    }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
+    }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
   }
   await renderEtas();
   if(highlightSeq)selectStop(highlightSeq);
@@ -538,12 +571,14 @@ window.openStop=async function(s){
       return `<div class="stop"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(r.route)}</div>
       <div>往 ${esc(r.dest)}<div class="mut">${esc(r.jointPartner?'九巴＋城巴聯營':r.coName)}</div></div><div class="eta">${etaHtml(r.items)}</div>
       <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
-      :'暫時無到站資料。';
+      :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
   await render();clearInterval(timer);timer=setInterval(render,30000);
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-loadRoutes().then(()=>setTab('near')).catch(()=>{app.innerHTML='載入失敗，請檢查網絡後重新整理。'});
+updateOfflineBar();
+loadRoutes().then(()=>{updateOfflineBar();setTab(routes.length?'near':'fav')})
+  .catch(()=>{staleData=true;updateOfflineBar();setTab('fav')});
 </script>
 </body>
 </html>
