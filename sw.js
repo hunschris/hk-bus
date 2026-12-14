@@ -1,8 +1,8 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v2';
-const TILE_CACHE='hkbus-tiles-v1';
+const CACHE='hkbus-v3';
+const TILE_CACHE='hkbus-tiles-v2';
 const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json',
   'icon-192.png','icon-512.png','apple-touch-icon.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
@@ -76,7 +76,7 @@ self.addEventListener('fetch',e=>{
   }
 
   // 地圖磚：cache-first（睇過嘅範圍離線都顯示到）
-  if(url.hostname==='tile.openstreetmap.org'){
+  if(url.hostname.endsWith('.basemaps.cartocdn.com')||url.hostname==='tile.openstreetmap.org'){
     e.respondWith((async()=>{
       const cache=await caches.open(TILE_CACHE);
       const hit=await cache.match(req);
