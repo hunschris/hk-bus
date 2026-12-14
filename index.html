@@ -21,7 +21,17 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 .route b{font-size:20px}.dest{color:#b9cadd;font-size:14px}.co{font-size:12px;color:#ffd166}
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid #263c55;cursor:pointer}.stop.sel{background:#1d3550;border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
-.notify{display:flex;align-items:center;gap:8px;padding:6px 4px 12px 52px;color:#9db4cc;font-size:14px}.notify input[type=time]{background:#1b2a3d;color:#fff;border:1px solid #33506e;border-radius:8px;padding:4px 8px;font-size:15px}.notify button{background:#1b2a3d;color:#9db4cc;border:1px solid #33506e;border-radius:999px;padding:5px 14px;font-size:14px}.notify button.on{background:#0b6e4f;color:#fff;border-color:#0b6e4f}
+.notify{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px 52px;color:#9db4cc;font-size:14px}.notify>button{background:#1b2a3d;color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:#7ee2a8;font-size:13px}
+.modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.modal{background:#182636;border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
+.modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
+.modal input[type=time]{width:auto;background:#1b2a3d;color:#fff;border:1px solid #33506e;border-radius:10px;padding:8px 12px;font-size:18px}
+.dayrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.daychip{background:#263c55;color:#9db4cc;border:1px solid #33506e;border-radius:999px;padding:8px 0;width:44px;text-align:center;font-size:15px}
+.daychip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}
+.daychip.every{width:auto;padding:8px 18px}
+.modal .actions{display:flex;gap:10px;margin-top:16px}.modal .actions button{flex:1;padding:12px 0}
+.modal .danger{background:none;color:#ff8a8a;border:1px solid #6e3333}
 .eta{margin-left:auto;text-align:right;color:#7ee2a8;font-weight:600;white-space:nowrap}.eta small{display:block;color:#9db4cc;font-weight:400}
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
@@ -35,6 +45,7 @@ nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:
 <nav>
 <button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
 </nav>
+<div id="notifyModal" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
@@ -69,23 +80,68 @@ async function ensurePushSub(){
 async function syncSchedule(f,setting){
   const sub=await ensurePushSub();
   const dest=f.dir==='I'?f.orig:f.dest;
-  const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time};
+  const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time,days:Array.isArray(setting.days)?setting.days:[]};
   const r=await fetch(PUSH_API+'/bus-schedule'+(setting.on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,schedule})});
   if(!r.ok)throw new Error('儲存排程失敗（'+r.status+'）');
 }
-window.toggleNotify=async function(i){
+const DAY_NAMES=['日','一','二','三','四','五','六'];
+function normDays(days){if(!Array.isArray(days))return[];const d=[...new Set(days.filter(x=>Number.isInteger(x)&&x>=0&&x<=6))].sort();return d.length===7?[]:d}
+function daysLabel(days){
+  const d=normDays(days);
+  if(!d.length)return'每天';
+  if(d.join()=== '1,2,3,4,5')return'星期一至五';
+  if(d.join()=== '0,6')return'星期六、日';
+  const order=[1,2,3,4,5,6,0].filter(x=>d.includes(x));
+  return '星期'+order.map(x=>DAY_NAMES[x]).join('、');
+}
+let notifyEdit=null;
+window.openNotify=function(i){
   const f=getFavStops()[i];if(!f)return;
-  const all=getNotify(),k=favKey(f),cur=all[k]||{time:'08:00',on:false};
-  const next={time:cur.time||'08:00',on:!cur.on};
-  try{await syncSchedule(f,next);all[k]=next;store.set('hkbus-notify',all);viewFav();
-    if(next.on)alert('預約通知已開啟：每日 '+next.time+' 推送 '+f.route+' '+f.stopName+' 下兩班到站時間。');
+  const cur=getNotify()[favKey(f)]||{time:'08:00',on:false};
+  notifyEdit={i,time:cur.time||'08:00',days:normDays(cur.days),wasOn:!!cur.on};
+  if(!notifyEdit.days.length)notifyEdit.days=[0,1,2,3,4,5,6];
+  renderNotifyModal();
+};
+function renderNotifyModal(){
+  const f=getFavStops()[notifyEdit.i];if(!f){closeNotify();return}
+  const dest=f.dir==='I'?f.orig:f.dest;
+  const every=notifyEdit.days.length===7;
+  const chips=[1,2,3,4,5,6,0].map(d=>
+    `<button class="daychip ${notifyEdit.days.includes(d)?'on':''}" onclick="toggleNotifyDay(${d})">${DAY_NAMES[d]}</button>`).join('');
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeNotify()"><div class="modal">
+    <h3>🔔 預約通知</h3>
+    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}</div>
+    <div class="row"><span>通知時間</span><input type="time" value="${notifyEdit.time}" onchange="notifyEdit.time=this.value"></div>
+    <div class="dayrow"><button class="daychip every ${every?'on':''}" onclick="setNotifyEveryDay()">每日</button>${chips}</div>
+    <div class="mut">到時推送下兩班次到站時間</div>
+    <div class="actions">
+      ${notifyEdit.wasOn?'<button class="danger" onclick="deleteNotify()">關閉排程</button>':''}
+      <button class="ghost" onclick="closeNotify()">取消</button>
+      <button onclick="confirmNotify()">確認</button>
+    </div></div></div>`;
+}
+window.toggleNotifyDay=function(d){
+  notifyEdit.days=notifyEdit.days.includes(d)?notifyEdit.days.filter(x=>x!==d):[...notifyEdit.days,d].sort();
+  renderNotifyModal();
+};
+window.setNotifyEveryDay=function(){notifyEdit.days=[0,1,2,3,4,5,6];renderNotifyModal()};
+window.closeNotify=function(){notifyEdit=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.confirmNotify=async function(){
+  const f=getFavStops()[notifyEdit.i];if(!f)return;
+  if(!notifyEdit.time){alert('請揀通知時間');return}
+  if(!notifyEdit.days.length){alert('請至少揀一日');return}
+  const setting={time:notifyEdit.time,on:true,days:normDays(notifyEdit.days)};
+  try{await syncSchedule(f,setting);
+    const all=getNotify();all[favKey(f)]=setting;store.set('hkbus-notify',all);
+    closeNotify();viewFav();
   }catch(e){alert(e.message||'設定失敗，請再試')}
 };
-window.changeNotifyTime=async function(i,v){
-  const f=getFavStops()[i];if(!f||!v)return;
-  const all=getNotify(),k=favKey(f),cur=all[k]||{time:'08:00',on:false};
-  cur.time=v;all[k]=cur;store.set('hkbus-notify',all);
-  if(cur.on){try{await syncSchedule(f,cur)}catch(e){alert(e.message||'更新時間失敗')}}
+window.deleteNotify=async function(){
+  const f=getFavStops()[notifyEdit.i];if(!f)return;
+  try{await syncSchedule(f,{time:notifyEdit.time,on:false,days:[]})}catch(e){}
+  const all=getNotify();delete all[favKey(f)];store.set('hkbus-notify',all);
+  closeNotify();viewFav();
 };
 window.removeFav=async function(i){
   const f=getFavStops()[i];if(!f)return;
@@ -152,7 +208,7 @@ function viewFav(){
         <div>${esc(f.stopName)}<div class="mut">${esc(f.coName||'')} · 往 ${esc(dest||'')}</div></div>
         <div class="eta">${times.length?etaText(times[0]):'—'}${times[1]?`<small>下一班 ${etaText(times[1])}</small>`:''}</div>
         <button class="fav" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)]||{time:'08:00',on:false};return `<div class="notify" onclick="event.stopPropagation()">🔔 預約通知 每日 <input type="time" value="${n.time||'08:00'}" onchange="changeNotifyTime(${i},this.value)"> <button class="${n.on?'on':''}" onclick="toggleNotify(${i})">${n.on?'已開啟':'開啟'}</button></div>`})()}`;
+        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
   render();clearInterval(timer);timer=setInterval(render,30000);
