@@ -30,7 +30,7 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
 .favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none}.favitem.expanded .stop{padding-bottom:2px}.favtoggle{background:none;color:var(--muted);font-size:20px;line-height:1;padding:6px 2px 6px 6px;flex:none;transition:transform .18s ease}.favitem.expanded .favtoggle{transform:rotate(180deg)}
-#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:column;align-items:flex-start;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favitem.expanded .schedline{padding-bottom:2px}
+#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favlabel{display:inline-block;margin-top:4px;background:var(--chip2);color:var(--gold);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}.labelrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.labelchip{background:var(--chip);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-size:15px}.labelchip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}.modal input[type=text]{font-size:16px}.favitem.expanded .schedline{padding-bottom:2px}
 .modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
 .modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
@@ -161,6 +161,46 @@ window.removeFav=async function(el){
   delete all[k];store.set('hkbus-notify',all);
   toggleFavStop(f);viewFav();
 };
+// 收藏標記：標籤存入收藏物件 label（hkbus-fav），取消收藏時一齊刪
+let labelEdit=null;
+window.openLabel=function(el){
+  const f=favFromEl(el);if(!f)return;
+  labelEdit={key:favKey(f)};
+  renderLabelModal();
+};
+function renderLabelModal(){
+  const f=getFavStops().find(f=>favKey(f)===labelEdit.key);if(!f){closeLabel();return}
+  const dest=f.dir==='I'?f.orig:f.dest;
+  const cur=(f.label||'').trim();
+  const presets=['返工','返屋企'].map(v=>
+    `<button class="labelchip ${cur===v?'on':''}" onclick="setFavLabel('${v}')">${v==='返工'?'💼':'🏠'} ${v}</button>`).join('');
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeLabel()"><div class="modal">
+    <h3>🏷️ 標記</h3>
+    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}</div>
+    <div class="labelrow">${presets}</div>
+    <div class="row"><input type="text" id="labelInput" maxlength="12" placeholder="自訂標記，例如 接小朋友" value="${cur&&cur!=='返工'&&cur!=='返屋企'?esc(cur):''}"></div>
+    <div class="actions">
+      ${cur?'<button class="danger" onclick="setFavLabel(\'\')">清除標記</button>':''}
+      <button class="ghost" onclick="closeLabel()">取消</button>
+      <button onclick="confirmCustomLabel()">確認</button>
+    </div></div></div>`;
+}
+window.closeLabel=function(){labelEdit=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.setFavLabel=function(v){
+  if(!labelEdit)return;
+  const list=getFavStops();
+  const f=list.find(f=>favKey(f)===labelEdit.key);if(!f){closeLabel();return}
+  const label=String(v||'').trim().slice(0,12);
+  if(label)f.label=label;else delete f.label;
+  store.set('hkbus-fav',list);
+  closeLabel();viewFav();
+};
+window.confirmCustomLabel=function(){
+  const v=($('#labelInput')||{}).value||'';
+  if(!v.trim()){alert('請輸入標記，或者揀返工／返屋企');return}
+  setFavLabel(v);
+};
 function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,10):[]}
 function recordRecent(route){const r=String(route||'').trim().toUpperCase();if(!r)return;
   store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,10))}
@@ -281,11 +321,11 @@ function viewFav(){
       const dest=f.dir==='I'?f.orig:f.dest;
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
-        <div><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div></div>
+        <div><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">🏷️ ${esc(f.label)}</span>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)">⌄</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button></div></div>`;
+        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">🏷️ ${f.label?'標記：'+esc(f.label):'標記'}</button></div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
