@@ -171,7 +171,7 @@ function drawMap(stops,selSeq){
   if(map){map.remove();map=null}
   map=L.map(el);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
   markers=pts.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${s.seq}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(`${s.seq}. ${esc(s.name)}`);
-    m.on('click',()=>selectStop(s.seq));return m});
+    m._seq=s.seq;m.on('click',()=>selectStop(s.seq));return m});
   map.fitBounds(pts.map(s=>[s.lat,s.lon]),{padding:[25,25]});
   // OSRM 道路線（估算，僅供參考）
   const coords=pts.filter((_,i)=>i%Math.max(1,Math.floor(pts.length/25))===0||i===pts.length-1).map(s=>`${s.lon},${s.lat}`).join(';');
@@ -183,6 +183,27 @@ function selectStop(seq){
   document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
   const el=document.querySelector(`.stop[data-seq="${seq}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
 }
+window.flyToStop=function(seq){
+  document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
+  const st=curStops.find(x=>x.seq===seq);
+  const m=markers.find(x=>x._seq===seq);
+  const mapEl=$('#map');
+  if(mapEl)mapEl.scrollIntoView({behavior:'smooth',block:'center'});
+  if(map&&st&&st.lat&&st.lon){
+    map.flyTo([st.lat,st.lon],17,{duration:1.2});
+    if(m)setTimeout(()=>m.openPopup(),1250);
+  }
+};
+window.flyNear=function(i,s){
+  document.querySelectorAll('#nearBody .stop').forEach((el,j)=>el.classList.toggle('sel',j===i));
+  const mapEl=$('#map');
+  if(mapEl)mapEl.scrollIntoView({behavior:'smooth',block:'center'});
+  const m=markers[i];
+  if(map&&s[2]&&s[3]){
+    map.flyTo([s[2],s[3]],17,{duration:1.2});
+    if(m)setTimeout(()=>m.openPopup(),1250);
+  }
+};
 window.openRoute=async function(r,dir,highlightSeq){
   recordRecent(r.route);
   dir=dir||r.bound||'O';cur={r,dir};
@@ -212,7 +233,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       const fare=s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
         :fareAt(r.co,r.route,dir,r.service||1,s.seq);
       const fav={co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon};
-      return `<div class="stop" data-seq="${s.seq}" onclick="selectStop(${s.seq})"><div class="seq">${s.seq}</div>
+      return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
         <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
         <div class="eta">${list.length?etaText(list[0]):'—'}${list[1]?`<small>下一班 ${etaText(list[1])}</small>`:''}</div>
         <button class="fav" title="收藏此站" onclick="event.stopPropagation();this.textContent=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')})?'★':'☆'">${isFavStop(fav)?'★':'☆'}</button></div>`;
@@ -235,12 +256,12 @@ async function viewNear(){
       const a=Math.sin(dLa/2)**2+Math.cos(la*Math.PI/180)*Math.cos(s[2]*Math.PI/180)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(a))};
     const near=idx.map(s=>[...s,dist(s)]).filter(s=>s[4]<600).sort((a,b)=>a[4]-b[4]).slice(0,20);
     $('#nearBody').innerHTML='<div id="map"></div>'+(near.length?near.map((s,i)=>
-      `<div class="stop" onclick='openStop(${JSON.stringify(s.slice(0,4))})'><div class="seq">${i+1}</div><div>${esc(s[1])}<div class="mut">約 ${Math.round(s[4])} 米</div></div></div>`).join('')
+      `<div class="stop" onclick='flyNear(${i},${JSON.stringify(s.slice(0,4))})'><div class="seq">${i+1}</div><div>${esc(s[1])}<div class="mut">約 ${Math.round(s[4])} 米</div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(s.slice(0,4))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
     if(window.L&&near.length){if(map)map.remove();map=L.map('map').setView([la,lo],16);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
       L.circleMarker([la,lo],{radius:7,color:'#ffd166'}).addTo(map).bindPopup('你嘅位置');
-      near.forEach((s,i)=>L.marker([s[2],s[3]],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(esc(s[1])));}
+      markers=near.map((s,i)=>L.marker([s[2],s[3]],{icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(esc(s[1])));}
   },()=>{$('#nearBody').innerHTML='定位被拒絕或失敗，請用下面搜尋車站名。'},{timeout:10000});
 }
 window.openStop=async function(s){
