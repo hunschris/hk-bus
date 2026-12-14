@@ -19,7 +19,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:10p
 .leaflet-bar a{background:var(--card);color:var(--text);border-bottom-color:var(--line)}
 .leaflet-container .leaflet-control-attribution{background:var(--nav);color:var(--muted)}
 .leaflet-container .leaflet-control-attribution a{color:var(--muted)}
-*{box-sizing:border-box}html{min-height:100dvh}body{min-height:100dvh;margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+*{box-sizing:border-box}html{min-height:100%}body{min-height:100%;margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
 header{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:3px}
 main{padding:8px 14px}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--border);background:var(--input);color:var(--text);font-size:17px}
@@ -42,7 +42,7 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .modal .actions{display:flex;gap:10px;margin-top:16px}.modal .actions button{flex:1;padding:12px 0}
 .modal .danger{background:none;color:var(--danger);border:1px solid var(--danger-border)}
 .eta{margin-left:auto;text-align:right;color:var(--green);font-weight:600;white-space:nowrap}.eta small{display:block;color:var(--muted);font-weight:400}
-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:var(--nav);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
+nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;display:flex!important;visibility:visible!important;opacity:1!important;background:var(--nav);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px;transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
 .mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:52px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
 .mut{color:var(--muted);font-size:13px}#offlineBar{display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
@@ -1071,6 +1071,16 @@ window.openStop=async function(s){
   }
   await render();clearInterval(timer);timer=setInterval(render,30000);
 };
+// iOS 主畫面模式有時 layout viewport 高過可見畫面，fixed bottom 會跌出畫面外；用 visualViewport 校正
+(function(){const nav=document.querySelector('nav');if(!nav)return;
+function syncNav(){const vv=window.visualViewport;let b=0;
+if(vv)b=Math.max(0,Math.round(window.innerHeight-(vv.height+vv.offsetTop)));
+nav.style.bottom=b+'px';document.body.style.paddingBottom='calc(env(safe-area-inset-bottom) + '+(84+b)+'px)';}
+syncNav();
+if(window.visualViewport){visualViewport.addEventListener('resize',syncNav);visualViewport.addEventListener('scroll',syncNav)}
+window.addEventListener('resize',syncNav);window.addEventListener('orientationchange',()=>setTimeout(syncNav,300));
+window.addEventListener('pageshow',syncNav);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNav()});
+setInterval(syncNav,2000);})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 updateOfflineBar();
 loadRoutes().then(()=>{updateOfflineBar();setTab(routes.length?'near':'fav')})
