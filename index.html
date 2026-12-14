@@ -114,16 +114,18 @@ function daysLabel(days){
   const order=[1,2,3,4,5,6,0].filter(x=>d.includes(x));
   return '星期'+order.map(x=>DAY_NAMES[x]).join('、');
 }
+function favFromEl(el){const item=el&&el.closest?el.closest('.favitem'):null;const k=item&&item.dataset.key;
+  return k?getFavStops().find(f=>favKey(f)===k):null}
 let notifyEdit=null;
-window.openNotify=function(i){
-  const f=getFavStops()[i];if(!f)return;
+window.openNotify=function(el){
+  const f=favFromEl(el);if(!f)return;
   const cur=getNotify()[favKey(f)]||{time:'08:00',on:false};
-  notifyEdit={i,time:cur.time||'08:00',days:normDays(cur.days),wasOn:!!cur.on};
+  notifyEdit={key:favKey(f),time:cur.time||'08:00',days:normDays(cur.days),wasOn:!!cur.on};
   if(!notifyEdit.days.length)notifyEdit.days=[0,1,2,3,4,5,6];
   renderNotifyModal();
 };
 function renderNotifyModal(){
-  const f=getFavStops()[notifyEdit.i];if(!f){closeNotify();return}
+  const f=getFavStops().find(f=>favKey(f)===notifyEdit.key);if(!f){closeNotify();return}
   const dest=f.dir==='I'?f.orig:f.dest;
   const every=notifyEdit.days.length===7;
   const chips=[1,2,3,4,5,6,0].map(d=>
@@ -148,7 +150,7 @@ window.toggleNotifyDay=function(d){
 window.setNotifyEveryDay=function(){notifyEdit.days=notifyEdit.days.length===7?[]:[0,1,2,3,4,5,6];renderNotifyModal()};
 window.closeNotify=function(){notifyEdit=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
 window.confirmNotify=async function(){
-  const f=getFavStops()[notifyEdit.i];if(!f)return;
+  const f=getFavStops().find(f=>favKey(f)===notifyEdit.key);if(!f)return;
   if(!notifyEdit.time){alert('請揀通知時間');return}
   if(!notifyEdit.days.length){alert('請至少揀一日');return}
   const setting={time:notifyEdit.time,on:true,days:normDays(notifyEdit.days)};
@@ -158,13 +160,13 @@ window.confirmNotify=async function(){
   }catch(e){alert(e.message||'設定失敗，請再試')}
 };
 window.deleteNotify=async function(){
-  const f=getFavStops()[notifyEdit.i];if(!f)return;
+  const f=getFavStops().find(f=>favKey(f)===notifyEdit.key);if(!f)return;
   try{await syncSchedule(f,{time:notifyEdit.time,on:false,days:[]})}catch(e){}
   const all=getNotify();delete all[favKey(f)];store.set('hkbus-notify',all);
   closeNotify();viewFav();
 };
-window.removeFav=async function(i){
-  const f=getFavStops()[i];if(!f)return;
+window.removeFav=async function(el){
+  const f=favFromEl(el);if(!f)return;
   const all=getNotify(),k=favKey(f);
   if(all[k]&&all[k].on){try{await syncSchedule(f,{time:all[k].time,on:false})}catch(e){}}
   delete all[k];store.set('hkbus-notify',all);
@@ -269,26 +271,129 @@ function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.str
 function viewFav(){
   const favs=getFavStops();
   if(!favs.length){app.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
-  app.innerHTML='<h2>收藏車站</h2><div id="favList">載入到站時間中…</div>';
+  app.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
   async function render(){
+    if(favDrag)return;
     const list=getFavStops();if(tab!=='fav')return;
     if(!list.length){viewFav();return}
     const etas=await Promise.all(list.map(f=>favEtaItems(f)));
-    if(tab!=='fav')return;
+    if(tab!=='fav'||favDrag)return;
     $('#favList').innerHTML=list.map((f,i)=>{
       const times=etas[i]||[];
       const dest=f.dir==='I'?f.orig:f.dest;
-      return `<div class="favitem"><div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
+      return `<div class="favitem" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
         <div>${esc(f.stopName)}<div class="mut">${esc(coLabel(f))} · 往 ${esc(dest||'')}</div></div>
         <div class="eta">${etaHtml(times)}</div>
-        <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}</div>`;
+        <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button></div>
+        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button>${sched}</div>`})()}</div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
+    bindFavDrag();
   }
   render();clearInterval(timer);timer=setInterval(render,30000);
 }
-window.openFavStop=function(i){
-  const f=getFavStops()[i];if(!f)return;
+// 收藏拖放排序：長按收藏卡拖動上下排位，次序存入 hkbus-fav 陣列次序（localStorage）
+let favDrag=null,favSuppressClick=false;
+document.addEventListener('click',e=>{
+  if(favSuppressClick){e.preventDefault();e.stopPropagation();favSuppressClick=false}
+},true);
+function bindFavDrag(){
+  document.querySelectorAll('#favList .favitem').forEach(el=>{
+    el.oncontextmenu=e=>e.preventDefault();
+    el.addEventListener('pointerdown',e=>{
+      if(favDrag||(e.button!==undefined&&e.button!==0))return;
+      if(e.target.closest('button'))return;
+      const sx=e.clientX,sy=e.clientY,pid=e.pointerId;
+      const timer=setTimeout(()=>{cleanup();startFavDrag(el,e,sy)},380);
+      const move=ev=>{if(ev.pointerId===pid&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>10)cleanup()};
+      const up=ev=>{if(ev.pointerId===pid)cleanup()};
+      function cleanup(){clearTimeout(timer);
+        document.removeEventListener('pointermove',move);
+        document.removeEventListener('pointerup',up);
+        document.removeEventListener('pointercancel',up)}
+      document.addEventListener('pointermove',move);
+      document.addEventListener('pointerup',up);
+      document.addEventListener('pointercancel',up);
+    });
+  });
+}
+function startFavDrag(el,e,startClientY){
+  const items=[...document.querySelectorAll('#favList .favitem')];
+  const orig=items.indexOf(el);
+  if(orig<0||items.length<2)return;
+  const rects=items.map(x=>{const r=x.getBoundingClientRect();return{top:r.top+window.scrollY,height:r.height}});
+  favDrag={el,items,orig,target:orig,startClientY,startScrollY:window.scrollY,
+    pointerId:e.pointerId,height:rects[orig].height,rects,lastClientY:e.clientY,scrollTimer:null};
+  el.classList.add('dragging');
+  const list=$('#favList');if(list)list.classList.add('drag-on');
+  try{el.setPointerCapture(e.pointerId)}catch(err){}
+  if(navigator.vibrate)navigator.vibrate(20);
+  favSuppressClick=true;
+  document.addEventListener('pointermove',favDragMove);
+  document.addEventListener('pointerup',favDragUp);
+  document.addEventListener('pointercancel',favDragCancel);
+  document.addEventListener('touchmove',favDragTouchMove,{passive:false});
+  favDrag.scrollTimer=setInterval(()=>{
+    if(!favDrag)return;
+    const y=favDrag.lastClientY;
+    if(y<90)window.scrollBy(0,-10);
+    else if(y>window.innerHeight-120)window.scrollBy(0,10);
+    else return;
+    updateFavDrag();
+  },50);
+  updateFavDrag();
+}
+function favDragTouchMove(e){if(favDrag)e.preventDefault()}
+function favDragMove(e){
+  if(!favDrag||e.pointerId!==favDrag.pointerId)return;
+  favDrag.lastClientY=e.clientY;
+  updateFavDrag();
+}
+function updateFavDrag(){
+  const d=favDrag;if(!d)return;
+  const dy=d.lastClientY-d.startClientY+(window.scrollY-d.startScrollY);
+  d.el.style.transform=`translateY(${dy}px) scale(1.02)`;
+  const center=d.rects[d.orig].top+d.height/2+dy;
+  let target=0;
+  d.items.forEach((x,i)=>{if(i!==d.orig&&d.rects[i].top+d.rects[i].height/2<center)target++});
+  d.target=target;
+  d.items.forEach((x,i)=>{
+    if(i===d.orig)return;
+    let shift=0;
+    if(d.orig<target&&i>d.orig&&i<=target)shift=-d.height;
+    else if(target<d.orig&&i>=target&&i<d.orig)shift=d.height;
+    x.style.transform=shift?`translateY(${shift}px)`:'';
+  });
+}
+function favDragUp(e){if(favDrag&&e.pointerId===favDrag.pointerId)endFavDrag(true)}
+function favDragCancel(e){if(favDrag&&e.pointerId===favDrag.pointerId)endFavDrag(false)}
+function endFavDrag(commit){
+  const d=favDrag;if(!d)return;
+  favDrag=null;
+  clearInterval(d.scrollTimer);
+  document.removeEventListener('pointermove',favDragMove);
+  document.removeEventListener('pointerup',favDragUp);
+  document.removeEventListener('pointercancel',favDragCancel);
+  document.removeEventListener('touchmove',favDragTouchMove);
+  d.items.forEach(x=>{x.style.transform='';x.classList.remove('dragging')});
+  const listEl=$('#favList');if(listEl)listEl.classList.remove('drag-on');
+  if(commit&&d.target!==d.orig){
+    const list=getFavStops();
+    const from=list.findIndex(f=>favKey(f)===d.el.dataset.key);
+    if(from>=0){
+      const [moved]=list.splice(from,1);
+      list.splice(Math.max(0,Math.min(d.target,list.length)),0,moved);
+      store.set('hkbus-fav',list);
+      const parent=d.el.parentNode;
+      const ref=d.target<d.orig?d.items[d.target]:d.items[d.target+1];
+      const footer=parent?[...parent.children].find(c=>!c.classList.contains('favitem')):null;
+      if(parent)parent.insertBefore(d.el,ref||footer||null);
+    }
+  }
+  setTimeout(()=>{favSuppressClick=false},400);
+}
+
+window.openFavStop=function(el){
+  const f=favFromEl(el);if(!f)return;
   openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.bound||f.dir,special:f.special,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
 };
 function viewRoute(){
