@@ -154,8 +154,27 @@ window.deleteNotify=async function(){
   const all=getNotify();delete all[favKey(f)];store.set('hkbus-notify',all);
   closeNotify();viewFav();
 };
-window.removeFav=async function(el){
+// 收藏頁撳星取消收藏：先彈確認，防誤觸（其他頁星星唔經呢度）
+let removeFavKey=null;
+window.removeFav=function(el){
   const f=favFromEl(el);if(!f)return;
+  removeFavKey=favKey(f);
+  const dest=f.dir==='I'?f.orig:f.dest;
+  const n=getNotify()[removeFavKey];
+  const el2=$('#notifyModal');el2.hidden=false;
+  el2.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeRemoveFav()"><div class="modal">
+    <h3>取消收藏？</h3>
+    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}${n&&n.on?'<br>預約通知會一齊刪除':''}</div>
+    <div class="actions">
+      <button class="ghost" onclick="closeRemoveFav()">保留</button>
+      <button class="danger" onclick="confirmRemoveFav()">確認取消</button>
+    </div></div></div>`;
+};
+window.closeRemoveFav=function(){removeFavKey=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.confirmRemoveFav=async function(){
+  const f=getFavStops().find(x=>favKey(x)===removeFavKey);
+  closeRemoveFav();
+  if(!f)return;
   const all=getNotify(),k=favKey(f);
   if(all[k]&&all[k].on){try{await syncSchedule(f,{time:all[k].time,on:false})}catch(e){}}
   delete all[k];store.set('hkbus-notify',all);
