@@ -404,7 +404,7 @@ async function viewNear(){
     const near=[...groups.entries()].map(([name,members])=>({name,members,dist:members[0][4],lat:members[0][2],lon:members[0][3]}))
       .sort((a,b)=>a.dist-b.dist).slice(0,20);
     $('#nearBody').innerHTML=mapHtml()+(near.length?near.map((g,i)=>
-      `<div class="stop" onclick='flyNear(${i},${JSON.stringify([g.members[0][0],g.name,g.lat,g.lon])})'><div class="seq">${i+1}</div><div style="flex:1">${esc(g.name)}<div class="mut">約 ${Math.round(g.dist)} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(g.members.map(m=>m.slice(0,4)))})'>到站牌 ›</button></div>`).join('')
+      `<div class="stop" onclick='flyNear(${i},${JSON.stringify([g.members[0][0],g.name,g.lat,g.lon])})'><div class="seq">${i+1}</div><div style="flex:1">${esc(g.name)}<div class="mut">約 ${Math.round(g.dist)} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" style="align-self:flex-start;height:44px;flex:none" onclick='event.stopPropagation();openStop(${JSON.stringify(g.members.map(m=>m.slice(0,4)))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
     if(window.L&&near.length){if(map)map.remove();map=L.map('map').setView([la,lo],16);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
