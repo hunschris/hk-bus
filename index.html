@@ -36,7 +36,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
 .mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:rgba(13,24,38,.9);color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:#263c55;color:#eef4fb;padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:#35597f}.kb .wide{grid-column:span 2}
+.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#8a97a8;background:none;font-size:20px;padding:4px}.fav.on{color:#ffd166}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:#263c55;color:#eef4fb;padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:#35597f}.kb .wide{grid-column:span 2}
 </style>
 </head>
 <body>
@@ -207,7 +207,7 @@ function viewFav(){
       return `<div class="favitem"><div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
         <div>${esc(f.stopName)}<div class="mut">${esc(f.coName||'')} · 往 ${esc(dest||'')}</div></div>
         <div class="eta">${times.length?etaText(times[0]):'—'}${times[1]?`<small>下一班 ${etaText(times[1])}</small>`:''}</div>
-        <button class="fav" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
+        <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
         ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(${i})">🔔 預約通知</button>${sched}</div>`})()}</div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
@@ -350,7 +350,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
         <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
         <div class="eta">${list.length?etaText(list[0]):'—'}${list[1]?`<small>下一班 ${etaText(list[1])}</small>`:''}</div>
-        <button class="fav" title="收藏此站" onclick="event.stopPropagation();this.textContent=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')})?'★':'☆'">${isFavStop(fav)?'★':'☆'}</button></div>`;
+        <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
   await renderEtas();
@@ -443,7 +443,7 @@ window.openStop=async function(s){
       if(r.dir==='I')fav.orig=r.dest;
       return `<div class="stop"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(r.route)}</div>
       <div>往 ${esc(r.dest)}</div><div class="eta">${etaText(r.etas[0])}${r.etas[1]?`<small>下一班 ${etaText(r.etas[1])}</small>`:''}</div>
-      <button class="fav" title="收藏此站" onclick="event.stopPropagation();this.textContent=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')})?'★':'☆'">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
+      <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
       :'暫時無到站資料。';
   }
   await render();clearInterval(timer);timer=setInterval(render,30000);
