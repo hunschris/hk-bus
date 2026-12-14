@@ -603,14 +603,12 @@ window.searchRecent=function(r){const q=$('#q');if(!q)return;q.value=r;q.oninput
 async function routeStops(r,dir){
   if(r.co==='kmb'){
     const d=dir==='I'?'inbound':'outbound';
-    const rs=await j(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${r.route}/${d}/${r.service||1}`);
-    const idx=await loadStops();const map=new Map(idx.map(s=>[s[0],s]));
+    const [rs,idx]=await Promise.all([j(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${r.route}/${d}/${r.service||1}`),loadStops()]);const map=new Map(idx.map(s=>[s[0],s]));
     return rs.data.map(s=>{const st=map.get(s.stop);return{seq:+s.seq,id:s.stop,name:st?st[1]:s.stop,lat:st&&st[2],lon:st&&st[3]}});
   }
   if(r.co==='ctb'){
     const d=dir==='I'?'inbound':'outbound';
-    const rs=await j(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${r.route}/${d}`);
-    const idx=await loadStops();const map=new Map(idx.map(s=>[s[0],s]));
+    const [rs,idx]=await Promise.all([j(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${r.route}/${d}`),loadStops()]);const map=new Map(idx.map(s=>[s[0],s]));
     return rs.data.map(s=>{const st=map.get(s.stop);return{seq:+s.seq,id:s.stop,name:st?st[1]:s.stop,lat:st&&st[2],lon:st&&st[3]}});
   }
   const rs=await j(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=list&routeId=${r.nlbId}`);
@@ -984,39 +982,94 @@ window.openRoute=async function(r,dir,highlightSeq){
   Object.assign(pageState[owner],{init:true,kind:'detail',refresh:null,mapRedraw:null,geo:true});
   curStops=[];
   if(tab===owner){app=ownerEl;clearInterval(timer);ensureMap(ownerEl.querySelector('#map'));maybeStartGeoWatch()}
+  // 全部並行開跑，唔好串行等：車站、車費、班次表（第三班估算/尾班用）、
+  // 九巴全線 ETA、聯營夥伴車站同 ETA。邊樣到先用邊樣，站名列表唔等 ETA。
   const faresP=loadFares().catch(()=>{});
+  loadFreq();
+  const partners=jointPartners(r);
+  const partner=partners.length?partners[0]:null;
+  const pDir=partner?partnerDir(partner,to):null;
+  const partnerStopsP=partner?partnerStops(partner,pDir):Promise.resolve([]);
+  const etaP=r.co==='kmb'?routeEtas(r,dir):null;
+  const partnerEtaP=partner&&partner.co==='kmb'?routeEtas(partner,pDir):null;
   let stops;try{stops=await routeStops(r,dir)}catch(e){const se=ownerEl.querySelector('#stops');if(se&&pageState[owner].token===token)se.innerHTML='載入失敗，請再試';return}
-  await faresP;
-  if(!stops.length){const se=ownerEl.querySelector('#stops');if(se&&pageState[owner].token===token)se.innerHTML='此方向無車站資料';return}
+  if(pageState[owner].token!==token||pageState[owner].kind!=='detail')return;
+  if(!stops.length){const se=ownerEl.querySelector('#stops');if(se)se.innerHTML='此方向無車站資料';return}
   pageState[owner].mapRedraw=()=>{app=ownerEl;cur={r,dir};curStops=stops;drawMap(stops,r,dir,ownerEl.querySelector('#map'))};
   if(tab===owner){app=ownerEl;drawMap(stops,r,dir,ownerEl.querySelector('#map'))}
-  // 聯營夥伴：對齊車站（最近距離）
-  const partners=jointPartners(r);
-  let partner=null,pDir=null,pMatch=new Map();
-  if(partners.length){
-    partner=partners[0];pDir=partnerDir(partner,to);
-    const pStops=await partnerStops(partner,pDir);
+  curStops=stops;
+  // 聯營夥伴：對齊車站（最近距離），背景做，唔阻塞列表
+  let pMatch=new Map();
+  const favFor=s=>{const pm=pMatch.get(s.seq);
+    return {co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon,
+      jointPartner:partner&&pm?{co:partner.co,route:partner.route,service:partner.service||1,dir:pDir,stopId:pm.id,seq:pm.seq}:null}};
+  const fareFor=s=>s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
+    :fareAt(r.co,r.route,dir,r.service||1,s.seq);
+  // innerHTML 入面 JSON 引號要寫 &quot;；setAttribute 就要用返真引號，唔可以共用
+  const favOnclick=(s,raw)=>`event.stopPropagation();const on=toggleFavStop(${raw?JSON.stringify(favFor(s)):JSON.stringify(favFor(s)).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)`;
+  // 站名列表即出，ETA 位置先放「載入中…」，逐站填入
+  const stopsEl=ownerEl.querySelector('#stops');
+  if(stopsEl)stopsEl.innerHTML=stops.map(s=>{
+    const fare=fareFor(s),fav=favFor(s);
+    return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
+      <div>${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
+      <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
+      <button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>`;
+  }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
+  if(highlightSeq&&tab===owner)selectStop(highlightSeq);
+  // 車費未到就後補，唔阻塞列表
+  faresP.then(()=>{if(pageState[owner].token!==token)return;
+    for(const s of stops){const el=ownerEl.querySelector(`[data-fare="${s.seq}"]`),f=fareFor(s);
+      if(el&&f)el.textContent='成人 '+f}});
+  const partnerReadyP=partnerStopsP.then(pStops=>{
     for(const s of stops){const m=nearestStop(pStops,s.lat,s.lon);if(m)pMatch.set(s.seq,m)}
-  }
-  async function renderEtas(){
-    let etas=await routeEtas(r,dir);
-    if(r.co!=='kmb'){ // 城巴/嶼巴逐站查（限制並發）
-      etas=new Map();
-      for(let i=0;i<stops.length;i+=6){await Promise.all(stops.slice(i,i+6).map(async s=>etas.set(s.seq,await stopEta(r,s,dir))))}
+    // 夥伴對齊後更新收藏掣，收藏時記埋聯營夥伴站
+    if(pageState[owner].token===token)for(const s of stops){
+      const b=ownerEl.querySelector(`[data-favseq="${s.seq}"]`);
+      if(b)b.setAttribute('onclick',favOnclick(s,true))}
+    return pMatch;
+  }).catch(()=>pMatch);
+  let etaGen=0;
+  async function renderEtas(first){
+    const gen=++etaGen;
+    const alive=()=>gen===etaGen&&pageState[owner].token===token&&pageState[owner].kind==='detail';
+    const items=new Map(stops.map(s=>[s.seq,[]]));
+    const paint=seq=>{if(!alive())return;
+      const el=ownerEl.querySelector(`[data-eta="${seq}"]`);
+      if(el)el.innerHTML=etaHtml(items.get(seq))};
+    const paintAll=()=>stops.forEach(s=>paint(s.seq));
+    const jobs=[];
+    if(r.co==='kmb'){
+      jobs.push((first&&etaP?etaP:routeEtas(r,dir)).then(etas=>{
+        for(const s of stops)items.get(s.seq).push(...(etas.get(s.seq)||[]).filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:r.co})));
+        paintAll();
+      }).catch(()=>{}));
+    }else{ // 城巴/嶼巴逐站查，全部並行，邊站到先填邊站
+      for(const s of stops)jobs.push(stopEta(r,s,dir).then(list=>{
+        items.get(s.seq).push(...list.filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:r.co})));
+        paint(s.seq);
+      }).catch(()=>{}));
     }
-    const items=new Map();
-    for(const s of stops)items.set(s.seq,(etas.get(s.seq)||[]).filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:r.co})));
     if(partner){
-      if(partner.co==='kmb'){
-        const pe=await routeEtas(partner,pDir);
-        for(const s of stops){const m=pMatch.get(s.seq);if(m)items.get(s.seq).push(...(pe.get(m.seq)||[]).filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:partner.co})))}
-      }else{
-        const matched=stops.filter(s=>pMatch.has(s.seq));
-        for(let i=0;i<matched.length;i+=6)await Promise.all(matched.slice(i,i+6).map(async s=>{
-          items.get(s.seq).push(...await stopEtaItems(partner,pMatch.get(s.seq),pDir))}));
-      }
+      jobs.push(partnerReadyP.then(async()=>{
+        if(partner.co==='kmb'){
+          const pe=await (first&&partnerEtaP?partnerEtaP:routeEtas(partner,pDir));
+          for(const s of stops){const m=pMatch.get(s.seq);
+            if(m)items.get(s.seq).push(...(pe.get(m.seq)||[]).filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:partner.co})))}
+          paintAll();
+        }else{
+          await Promise.all(stops.filter(s=>pMatch.has(s.seq)).map(async s=>{
+            items.get(s.seq).push(...await stopEtaItems(partner,pMatch.get(s.seq),pDir));
+            paint(s.seq);
+          }));
+        }
+      }).catch(()=>{}));
     }
-    // 逐站一樣顯示三班：API 得兩班時用班次表補第三班估算（聯營夥伴同樣處理）
+    await Promise.allSettled(jobs);
+    if(!alive())return;
+    paintAll(); // 冇班次嘅站顯示「—」/尾班已過（下面 annotate 後會再更新）
+    // 逐站一樣顯示三班：API 得兩班時用班次表補第三班估算（聯營夥伴同樣處理）；
+    // 班次表已背景載入，呢步唔阻塞上面 ETA 顯示
     await Promise.all(stops.map(async s=>{
       const list=items.get(s.seq);
       const pm=pMatch.get(s.seq);
@@ -1027,26 +1080,14 @@ window.openRoute=async function(r,dir,highlightSeq){
       await annotateLastBus([{co:r.co,route:r.route,dir,service:r.service||1,seq:s.seq},
         partner?{co:partner.co,route:partner.route,dir:pDir,service:partner.service||1,seq:pm?pm.seq:s.seq}:null],list);
     }));
-    const stopsEl=ownerEl.querySelector('#stops');
-    if(!stopsEl||pageState[owner].token!==token||pageState[owner].kind!=='detail')return;
-    curStops=stops;
-    stopsEl.innerHTML=stops.map((s,idx)=>{
-      const list=items.get(s.seq)||[];
-      const fare=s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
-        :fareAt(r.co,r.route,dir,r.service||1,s.seq);
-      const pm=pMatch.get(s.seq);
-      const fav={co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon,
-        jointPartner:partner&&pm?{co:partner.co,route:partner.route,service:partner.service||1,dir:pDir,stopId:pm.id,seq:pm.seq}:null};
-      return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
-        <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
-        <div class="eta">${etaHtml(list)}</div>
-        <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`;
-    }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
+    if(!alive())return;
+    paintAll();
+    const foot=ownerEl.querySelector('#stopsFoot');
+    if(foot)foot.textContent=offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`;
   }
-  pageState[owner].refresh=()=>{cur={r,dir};curStops=stops;return renderEtas()};
-  await renderEtas();
-  if(highlightSeq&&tab===owner)selectStop(highlightSeq);
-  if(tab===owner){clearInterval(timer);timer=setInterval(renderEtas,30000)}
+  pageState[owner].refresh=()=>{cur={r,dir};curStops=stops;return renderEtas(false)};
+  renderEtas(true); // 唔 await：列表已出，ETA 逐站填
+  if(tab===owner){clearInterval(timer);timer=setInterval(()=>renderEtas(false),30000)}
 };
 
 async function stopRoutes(s){

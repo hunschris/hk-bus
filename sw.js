@@ -1,9 +1,9 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v12';
+const CACHE='hkbus-v13';
 const TILE_CACHE='hkbus-tiles-v4';
-const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json',
+const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json','freq.json','shapes.json',
   'icon-192.png','icon-512.png','apple-touch-icon.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
@@ -58,7 +58,25 @@ self.addEventListener('fetch',e=>{
     return;
   }
 
-  // 巴士 API（路線/逐站/ETA）：network-first，冇網回上次資料 + 離線標記
+  // 路線列表/逐站表（少變）：stale-while-revalidate，有 cache 即出，背景更新；
+  // ETA 就要即時，維持下面 network-first
+  if(API_HOSTS.includes(url.hostname)&&(/\/route-stop\//.test(url.pathname)||/\/kmb\/route\/$/.test(url.pathname)||url.pathname.endsWith('/citybus/route/CTB')||url.search.includes('action=list'))){
+    e.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const hit=await cache.match(req);
+      const network=fetch(req).then(res=>{
+        if(res.ok)putWithTime(cache,req,res.clone());
+        return res;
+      }).catch(()=>null);
+      if(hit){e.waitUntil(network);return hit}
+      const res=await network;
+      if(res)return res;
+      throw new Error('offline and not cached: '+req.url);
+    })());
+    return;
+  }
+
+  // 巴士 API（ETA）：network-first，冇網回上次資料 + 離線標記
   if(API_HOSTS.includes(url.hostname)){
     e.respondWith((async()=>{
       const cache=await caches.open(CACHE);
