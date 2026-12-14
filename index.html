@@ -301,6 +301,48 @@ function nearestStop(stops,lat,lon){
 function setTab(t){stopGeoWatch();tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));clearInterval(timer);cur=null;
   if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+// 左右掃切換三頁（收藏／路線／附近）：水平距離明顯大過垂直先觸發；
+// 地圖範圍、彈窗、輸入框、底部 tab bar 內唔觸發，收藏拖放排序中唔觸發，垂直捲動唔受影響
+const TAB_ORDER=['fav','route','near'];
+let swipeStart=null,swipeSuppressClick=false;
+document.addEventListener('click',e=>{
+  if(swipeSuppressClick){e.preventDefault();e.stopPropagation();swipeSuppressClick=false}
+},true);
+document.addEventListener('touchstart',e=>{
+  swipeStart=null;
+  if(e.touches.length!==1||favDrag)return;
+  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,input,textarea,select'))return;
+  const t=e.touches[0];
+  swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(!swipeStart)return;
+  if(favDrag){swipeStart=null;return}
+  const t=[...e.changedTouches].find(x=>x.identifier===swipeStart.id);
+  if(!t)return;
+  const dx=t.clientX-swipeStart.x,dy=t.clientY-swipeStart.y;
+  if(!swipeStart.locked){
+    if(Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.8)swipeStart.locked=true;
+    else if(Math.abs(dy)>24&&Math.abs(dy)>=Math.abs(dx)){swipeStart=null;return}
+  }
+  if(swipeStart.locked)e.preventDefault();
+},{passive:false});
+function endSwipe(e){
+  if(!swipeStart)return;
+  const s=swipeStart;swipeStart=null;
+  if(favDrag)return;
+  const t=[...e.changedTouches].find(x=>x.identifier===s.id);
+  if(!t)return;
+  const dx=t.clientX-s.x,dy=t.clientY-s.y;
+  if(Math.abs(dx)<64||Math.abs(dx)<=Math.abs(dy)*1.8||Date.now()-s.time>1000)return;
+  const next=TAB_ORDER.indexOf(tab)+(dx<0?1:-1);
+  if(next<0||next>=TAB_ORDER.length)return;
+  swipeSuppressClick=true;
+  setTimeout(()=>{swipeSuppressClick=false},400);
+  setTab(TAB_ORDER[next]);
+}
+document.addEventListener('touchend',endSwipe,{passive:true});
+document.addEventListener('touchcancel',()=>{swipeStart=null},{passive:true});
 
 function dedupeRoutes(list){
   const byKey=new Map();
