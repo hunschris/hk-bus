@@ -76,7 +76,18 @@ function setTab(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.cl
   if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
-function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><b>${esc(r.route)}</b> <span class="co">${esc(r.coName)}</span><div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
+function dedupeRoutes(list){
+  const byKey=new Map();
+  for(const r of list){
+    const key=[r.co,r.route,r.bound||'',r.orig||'',r.dest||'',r.nlbId||''].join('|');
+    const prev=byKey.get(key);
+    if(!prev||(String(prev.service)!=='1'&&String(r.service)==='1'))byKey.set(key,r);
+  }
+  // 特別班次：同路線同方向有 service_type=1 正常班次，而呢項 service_type 非 1
+  const normal=new Set(list.filter(r=>String(r.service)==='1').map(r=>[r.co,r.route,r.bound||''].join('|')));
+  return [...byKey.values()].map(r=>({...r,special:!!(r.service&&String(r.service)!=='1'&&normal.has([r.co,r.route,r.bound||''].join('|')))}));
+}
+function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><b>${esc(r.route)}</b> <span class="co">${esc(r.coName)}</span>${r.special?' <span class="co">特別班次</span>':''}<div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
 function viewFav(){
   const favs=getFavStops();
   if(!favs.length){app.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
@@ -100,7 +111,7 @@ function viewFav(){
 }
 window.openFavStop=function(i){
   const f=getFavStops()[i];if(!f)return;
-  openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.dir,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
+  openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.bound||f.dir,special:f.special,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
 };
 function viewRoute(){
   const recents=getRecents();
@@ -110,7 +121,7 @@ function viewRoute(){
   app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off">${recentHtml}<div id="res" class="mut" style="margin-top:10px">輸入路線號搜尋</div>`;
   const q=$('#q');q.focus();
   q.oninput=()=>{const v=q.value.trim().toUpperCase();if(!v){$('#res').innerHTML='輸入路線號搜尋';return}
-    const rs=routes.filter(r=>r.route.toUpperCase().startsWith(v)).slice(0,40);
+    const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
     $('#res').innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
 }
 window.searchRecent=function(r){const q=$('#q');if(!q)return;q.value=r;q.oninput()}
@@ -175,11 +186,13 @@ function selectStop(seq){
 window.openRoute=async function(r,dir,highlightSeq){
   recordRecent(r.route);
   dir=dir||r.bound||'O';cur={r,dir};
+  const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
+  const from=dir===baseDir?r.orig:r.dest,to=dir===baseDir?r.dest:r.orig;
   app.innerHTML=`<div class="row"><button class="ghost" onclick="setTab('${tab}')">‹ 返回</button>
-    <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(r.coName)}</span></h2></div>
-    <div class="mut" style="margin:8px 0">${dir==='O'?esc(r.orig)+' → '+esc(r.dest):esc(r.dest)+' → '+esc(r.orig)}</div>
-    ${r.co!=='nlb'?`<div class="row"><button class="${dir==='O'?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"O")'>往 ${esc(r.dest)}</button>
-    <button class="${dir==='I'?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"I")'>往 ${esc(r.orig)}</button></div>`:''}
+    <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(r.coName)}</span>${r.special?' <span class="co">特別班次</span>':''}</h2></div>
+    <div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>
+    ${r.co!=='nlb'?`<div class="row"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button>
+    <button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
     <div id="map"></div><div class="mut">路線地圖為估算，僅供參考</div><div id="stops">載入車站中…</div>`;
   curStops=[];
   await loadFares().catch(()=>{});
@@ -198,7 +211,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       const list=(etas.get(s.seq)||[]).filter(Boolean).slice(0,3);
       const fare=s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
         :fareAt(r.co,r.route,dir,r.service||1,s.seq);
-      const fav={co:r.co,coName:r.coName,route:r.route,dir,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon};
+      const fav={co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon};
       return `<div class="stop" data-seq="${s.seq}" onclick="selectStop(${s.seq})"><div class="seq">${s.seq}</div>
         <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
         <div class="eta">${list.length?etaText(list[0]):'—'}${list[1]?`<small>下一班 ${etaText(list[1])}</small>`:''}</div>
