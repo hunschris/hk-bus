@@ -63,6 +63,7 @@ async function loadRoutes(){
   if(nlb.status==='fulfilled')for(const r of nlb.value.routes){const p=r.routeName_c.split(' > ');routes.push({co:'nlb',coName:'嶼巴',route:r.routeNo,nlbId:r.routeId,orig:p[0],dest:p[1]||''});}
 }
 async function loadFares(){if(!fares)fares=await j('fares.json');return fares}
+const isBusStop=s=>/^[0-9A-F]{16}$/i.test(s[0])||/^\d{6}$/.test(s[0])||/^\d{1,3}$/.test(s[0]);
 async function loadStops(){if(!stopsIdx)stopsIdx=await j('stops.json');return stopsIdx}
 function fareAt(co,route,bound,service,seq){
   if(!fares)return null;const e=fares[`${co}|${route}|${bound}|${service}`]||fares[`${co}|${route}|${bound}|1`];
@@ -253,7 +254,7 @@ async function stopRoutes(s){
       rows=(d.data||[]).map(e=>({route:e.route,dir:e.dir,seq:e.seq,co:'ctb',dest:e.dest||''}));}
   }catch(e){}
   const seen=new Map();
-  for(const r of rows){const k=r.co+'|'+r.route+'|'+r.dir;if(!seen.has(k))seen.set(k,r)}
+  for(const r of rows){const k=r.co+'|'+r.route;if(!seen.has(k))seen.set(k,r)}
   return [...seen.values()].sort((a,b)=>a.route.localeCompare(b.route,'en',{numeric:true}));
 }
 window.openNearRoute=function(co,route,dir,seq){
@@ -267,7 +268,7 @@ async function fillNearRoutes(near){
       const el=document.getElementById('nr-'+(i+j));if(!el)return;
       const rs=await stopRoutes(s);
       if(!document.body.contains(el))return;
-      el.innerHTML=rs.length?rs.map(r=>`<button class="rchip" title="往 ${esc(r.dest)}" onclick="event.stopPropagation();openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">${esc(r.route)}</button>`).join(''):'';
+      el.innerHTML=rs.length?rs.map(r=>`<button class="rchip" title="往 ${esc(r.dest)}" onclick="event.stopPropagation();openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">${esc(r.route)}</button>`).join(''):'<span class="mut">暫無巴士路線資料</span>';
     }));
   }
 }
@@ -275,14 +276,14 @@ async function viewNear(){
   app.innerHTML=`<h2>附近車站</h2><div id="nearBody">定位中…</div>
     <div class="card"><div class="mut">或搜尋車站名</div><input id="sq" placeholder="車站名" style="margin-top:8px"><div id="sres"></div></div>`;
   $('#sq').oninput=async e=>{const v=e.target.value.trim();if(v.length<2){$('#sres').innerHTML='';return}
-    const idx=await loadStops();const rs=idx.filter(s=>s[1].includes(v)).slice(0,20);
+    const idx=await loadStops();const rs=idx.filter(s=>isBusStop(s)&&s[1].includes(v)).slice(0,20);
     $('#sres').innerHTML=rs.map(s=>`<div class="stop" onclick='openStop(${JSON.stringify(s)})'><div class="seq">📍</div><div>${esc(s[1])}</div></div>`).join('')||'找不到車站';};
   if(!navigator.geolocation){$('#nearBody').innerHTML='此裝置不支援定位，請搜尋車站名。';return}
   navigator.geolocation.getCurrentPosition(async pos=>{
     const{latitude:la,longitude:lo}=pos.coords;const idx=await loadStops();
     const dist=s=>{const R=6371000,dLa=(s[2]-la)*Math.PI/180,dLo=(s[3]-lo)*Math.PI/180;
       const a=Math.sin(dLa/2)**2+Math.cos(la*Math.PI/180)*Math.cos(s[2]*Math.PI/180)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(a))};
-    const near=idx.map(s=>[...s,dist(s)]).filter(s=>s[4]<600).sort((a,b)=>a[4]-b[4]).slice(0,20);
+    const near=idx.filter(isBusStop).map(s=>[...s,dist(s)]).filter(s=>s[4]<600).sort((a,b)=>a[4]-b[4]).slice(0,20);
     $('#nearBody').innerHTML='<div id="map"></div>'+(near.length?near.map((s,i)=>
       `<div class="stop" onclick='flyNear(${i},${JSON.stringify(s.slice(0,4))})'><div class="seq">${i+1}</div><div style="flex:1">${esc(s[1])}<div class="mut">約 ${Math.round(s[4])} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(s.slice(0,4))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
