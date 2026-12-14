@@ -283,7 +283,7 @@ function etaHtml(items){
   if(!list.length)return items&&items.lastPassed?'尾班車已過':'—';
   const joint=new Set(list.map(x=>x.co)).size>1;
   const tag=x=>joint&&x.co?` · ${CO_SHORT[x.co]}`:'';
-  return (list[0].last?'尾班車 ':'')+etaText(list[0].t)+tag(list[0])+list.slice(1).map((x,i)=>`<small>${i===0?'下一班 ':''}${x.last?'尾班車 ':''}${x.est?'約 ':''}${etaText(x.t)}${tag(x)}${x.est?' · 估算':''}</small>`).join('');
+  return (list[0].last?'尾班車 ':'')+etaText(list[0].t)+tag(list[0])+list.slice(1).map((x,i)=>`<small>${i===0&&!x.last?'下一班 ':''}${x.last?'尾班車 ':''}${x.est?'約 ':''}${etaText(x.t)}${tag(x)}${x.est?' · 估算':''}</small>`).join('');
 }
 const partnerStopsCache=new Map();
 async function partnerStops(p,pDir){
