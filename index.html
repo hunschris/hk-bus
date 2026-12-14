@@ -19,9 +19,9 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:10p
 .leaflet-bar a{background:var(--card);color:var(--text);border-bottom-color:var(--line)}
 .leaflet-container .leaflet-control-attribution{background:var(--nav);color:var(--muted)}
 .leaflet-container .leaflet-control-attribution a{color:var(--muted)}
-*{box-sizing:border-box}html{min-height:100%}body{min-height:100%;margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
-header{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:3px}
-main{padding:8px 14px}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}
+*{box-sizing:border-box}html{min-height:100%}body{height:100dvh;margin:0;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,"PingFang HK",sans-serif;background:var(--bg);color:var(--text)}
+header{flex:none;padding:calc(env(safe-area-inset-top) + 14px) 16px 8px}h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+#pager{flex:1;min-height:0;overflow:hidden;touch-action:pan-y}#track{display:flex;height:100%;will-change:transform}.page{flex:0 0 100%;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 14px calc(env(safe-area-inset-bottom) + var(--navpad,84px))}.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--border);background:var(--input);color:var(--text);font-size:17px}
 button{border:0;border-radius:999px;padding:9px 15px;background:#1f6fb8;color:#fff;font-size:15px}
 button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -44,20 +44,20 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .eta{margin-left:auto;text-align:right;color:var(--green);font-weight:600;white-space:nowrap}.eta small{display:block;color:var(--muted);font-weight:400}
 nav{position:fixed;z-index:1500;left:0;right:0;bottom:0;display:flex!important;visibility:visible!important;opacity:1!important;background:var(--nav);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px;transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
-.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:52px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:var(--muted);font-size:13px}#offlineBar{display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
+.mapwrap{position:sticky;top:6px;z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px var(--bg)}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:52px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+.mut{color:var(--muted);font-size:13px}#offlineBar{flex:none;display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
 </style>
 </head>
 <body>
 <header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div></header>
-<div id="offlineBar"></div><main id="app">載入路線中…</main>
+<div id="offlineBar"></div><div id="pager"><div id="track" style="transform:translateX(-200%)"><main class="page" data-page="fav"></main><main class="page" data-page="route"></main><main class="page" data-page="near">載入路線中…</main></div></div>
 <nav>
 <button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
 </nav>
 <div id="notifyModal" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const $=s=>document.querySelector(s), app=$('#app');
+const $=s=>document.querySelector(s);let app=document.querySelector('[data-page=near]');const pageEl=t=>document.querySelector(`[data-page=${t}]`);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
@@ -298,51 +298,81 @@ function nearestStop(stops,lat,lon){
     if(d<bd){bd=d;best=st}}
   return bd<=300*300?best:null;
 }
-function setTab(t){stopGeoWatch();tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));clearInterval(timer);cur=null;
-  if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-// 左右掃切換三頁（收藏／路線／附近）：水平距離明顯大過垂直先觸發；
+// 三頁並排滑動切換（收藏／路線／附近）：手指拖動跟手移動露出隔籬頁，
+// 放手過半或快速掃滑過去，唔夠彈返；底部 tab 撳都滑動切換。
 // 地圖範圍、彈窗、輸入框、底部 tab bar 內唔觸發，收藏拖放排序中唔觸發，垂直捲動唔受影響
 const TAB_ORDER=['fav','route','near'];
+const trackEl=document.querySelector('#track'),pagerEl=document.querySelector('#pager');
+let navToken=0,pendingRender=null;
+function trackX(idx,dx){return -idx*pagerEl.clientWidth+(dx||0)}
+function setTrack(x,animate){
+  trackEl.style.transition=animate?'transform .34s cubic-bezier(.32,.72,.24,1)':'none';
+  trackEl.style.transform=`translateX(${x}px)`;
+}
+function renderTab(t){pendingRender=null;app=pageEl(t);
+  if(t==='fav')viewFav();else if(t==='route')viewRoute();else viewNear();}
+function setTab(t,animate){
+  const idx=TAB_ORDER.indexOf(t);if(idx<0)return;
+  const token=++navToken;
+  stopGeoWatch();clearInterval(timer);cur=null;
+  const same=t===tab;
+  tab=t;app=pageEl(t);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(same||animate===false){setTrack(trackX(idx),false);renderTab(t);return}
+  setTrack(trackX(idx),true);pendingRender=t;
+  // 滑動期間保留隔籬頁舊內容，滑到先刷新，唔閃骨架屏
+  setTimeout(()=>{if(token===navToken&&tab===t)renderTab(t)},350);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 let swipeStart=null,swipeSuppressClick=false;
 document.addEventListener('click',e=>{
   if(swipeSuppressClick){e.preventDefault();e.stopPropagation();swipeSuppressClick=false}
 },true);
+function swipeDx(s,t){
+  let dx=t.clientX-s.x;const idx=TAB_ORDER.indexOf(tab);
+  if((idx===0&&dx>0)||(idx===TAB_ORDER.length-1&&dx<0))dx*=0.35; // 兩端橡筋
+  return dx;
+}
 document.addEventListener('touchstart',e=>{
   swipeStart=null;
   if(e.touches.length!==1||favDrag)return;
   if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,input,textarea,select'))return;
   const t=e.touches[0];
-  swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false};
+  swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false,lastX:t.clientX,lastTime:Date.now(),vel:0};
 },{passive:true});
 document.addEventListener('touchmove',e=>{
   if(!swipeStart)return;
-  if(favDrag){swipeStart=null;return}
+  if(favDrag){const s=swipeStart;swipeStart=null;if(s.locked)setTrack(trackX(TAB_ORDER.indexOf(tab)),true);return}
   const t=[...e.changedTouches].find(x=>x.identifier===swipeStart.id);
   if(!t)return;
   const dx=t.clientX-swipeStart.x,dy=t.clientY-swipeStart.y;
   if(!swipeStart.locked){
-    if(Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.8)swipeStart.locked=true;
-    else if(Math.abs(dy)>24&&Math.abs(dy)>=Math.abs(dx)){swipeStart=null;return}
+    if(Math.abs(dx)>18&&Math.abs(dx)>Math.abs(dy)*1.8){swipeStart.locked=true;navToken++}
+    else if(Math.abs(dy)>18&&Math.abs(dy)>=Math.abs(dx)){swipeStart=null;return}
+    else return;
   }
-  if(swipeStart.locked)e.preventDefault();
+  e.preventDefault();
+  const now=Date.now(),dt=now-swipeStart.lastTime;
+  if(dt>0)swipeStart.vel=(t.clientX-swipeStart.lastX)/dt;
+  swipeStart.lastX=t.clientX;swipeStart.lastTime=now;
+  setTrack(trackX(TAB_ORDER.indexOf(tab),swipeDx(swipeStart,t)),false);
 },{passive:false});
-function endSwipe(e){
+function endSwipe(e,cancelled){
   if(!swipeStart)return;
   const s=swipeStart;swipeStart=null;
-  if(favDrag)return;
+  if(!s.locked||favDrag)return;
   const t=[...e.changedTouches].find(x=>x.identifier===s.id);
-  if(!t)return;
-  const dx=t.clientX-s.x,dy=t.clientY-s.y;
-  if(Math.abs(dx)<64||Math.abs(dx)<=Math.abs(dy)*1.8||Date.now()-s.time>1000)return;
-  const next=TAB_ORDER.indexOf(tab)+(dx<0?1:-1);
-  if(next<0||next>=TAB_ORDER.length)return;
-  swipeSuppressClick=true;
-  setTimeout(()=>{swipeSuppressClick=false},400);
-  setTab(TAB_ORDER[next]);
+  const dx=t?t.clientX-s.x:0,w=pagerEl.clientWidth;
+  if(Math.abs(dx)>10){swipeSuppressClick=true;setTimeout(()=>{swipeSuppressClick=false},400)}
+  const idx=TAB_ORDER.indexOf(tab);
+  const commit=!cancelled&&(Math.abs(dx)>w/2||(Math.abs(dx)>40&&Math.abs(s.vel)>0.45&&Math.sign(s.vel)===Math.sign(dx)));
+  const next=idx+(dx<0?1:-1);
+  if(commit&&next>=0&&next<TAB_ORDER.length)setTab(TAB_ORDER[next]);
+  else{setTrack(trackX(idx),true);if(pendingRender===tab)renderTab(tab)}
 }
-document.addEventListener('touchend',endSwipe,{passive:true});
-document.addEventListener('touchcancel',()=>{swipeStart=null},{passive:true});
+document.addEventListener('touchend',e=>endSwipe(e,false),{passive:true});
+document.addEventListener('touchcancel',e=>endSwipe(e,true),{passive:true});
+window.addEventListener('resize',()=>{if(!swipeStart)setTrack(trackX(TAB_ORDER.indexOf(tab)),false)});
 
 function dedupeRoutes(list){
   const byKey=new Map();
@@ -370,13 +400,14 @@ window.toggleFavExpand=function(btn){
 function viewFav(){
   const favs=getFavStops();
   if(!favs.length){app.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
-  app.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
+  if(!app.querySelector('#favList .favitem'))
+    app.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
   async function render(){
     if(favDrag)return;
-    const list=getFavStops();if(tab!=='fav')return;
-    if(!list.length){viewFav();return}
+    const list=getFavStops();
+    if(!list.length){if(tab==='fav')viewFav();return}
     const etas=await Promise.all(list.map(f=>favEtaItems(f)));
-    if(tab!=='fav'||favDrag)return;
+    if(favDrag||!$('#favList'))return;
     $('#favList').innerHTML=list.map((f,i)=>{
       const times=etas[i]||[];
       const dest=f.dir==='I'?f.orig:f.dest;
@@ -390,7 +421,7 @@ function viewFav(){
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
-  render();clearInterval(timer);timer=setInterval(render,30000);
+  render();clearInterval(timer);timer=setInterval(()=>{if(tab==='fav')render()},30000);
 }
 // 收藏拖放排序：長按收藏卡拖動上下排位，次序存入 hkbus-fav 陣列次序（localStorage）
 let favDrag=null,favSuppressClick=false;
@@ -421,8 +452,9 @@ function startFavDrag(el,e,startClientY){
   const items=[...document.querySelectorAll('#favList .favitem')];
   const orig=items.indexOf(el);
   if(orig<0||items.length<2)return;
-  const rects=items.map(x=>{const r=x.getBoundingClientRect();return{top:r.top+window.scrollY,height:r.height}});
-  favDrag={el,items,orig,target:orig,startClientY,startScrollY:window.scrollY,
+  const scroller=el.closest('.page')||document.scrollingElement;
+  const rects=items.map(x=>{const r=x.getBoundingClientRect();return{top:r.top+scroller.scrollTop,height:r.height}});
+  favDrag={el,items,orig,target:orig,startClientY,scroller,startScrollY:scroller.scrollTop,
     pointerId:e.pointerId,height:rects[orig].height,rects,lastClientY:e.clientY,scrollTimer:null};
   el.classList.add('dragging');
   const list=$('#favList');if(list)list.classList.add('drag-on');
@@ -436,8 +468,8 @@ function startFavDrag(el,e,startClientY){
   favDrag.scrollTimer=setInterval(()=>{
     if(!favDrag)return;
     const y=favDrag.lastClientY;
-    if(y<90)window.scrollBy(0,-10);
-    else if(y>window.innerHeight-120)window.scrollBy(0,10);
+    if(y<90)favDrag.scroller.scrollBy(0,-10);
+    else if(y>window.innerHeight-120)favDrag.scroller.scrollBy(0,10);
     else return;
     updateFavDrag();
   },50);
@@ -451,7 +483,7 @@ function favDragMove(e){
 }
 function updateFavDrag(){
   const d=favDrag;if(!d)return;
-  const dy=d.lastClientY-d.startClientY+(window.scrollY-d.startScrollY);
+  const dy=d.lastClientY-d.startClientY+(d.scroller.scrollTop-d.startScrollY);
   d.el.style.transform=`translateY(${dy}px) scale(1.02)`;
   const center=d.rects[d.orig].top+d.height/2+dy;
   let target=0;
@@ -710,7 +742,7 @@ async function annotateLastBus(specs,items){
 let map=null,markers=[],mapLayer=null;
 const TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 function ensureMap(){
-  const el=$('#map');if(!el||!window.L)return null;
+  const el=app.querySelector('#map');if(!el||!window.L)return null;
   if(map&&map.getContainer()===el)return map;
   if(map){map.remove();map=null}
   userMarker=null;userCircle=null;markers=[];
@@ -852,7 +884,7 @@ async function drawRouteShape(stops,r,dir,token,fallbackLine){
   }catch(e){/* 冇真實形狀：保留站與站直線 */}
 }
 function drawMap(stops,r,dir){
-  const el=$('#map');if(!el||!window.L)return;
+  const el=app.querySelector('#map');if(!el||!window.L)return;
   const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){const w=el.closest('.mapwrap');if(w)w.style.display='none';else el.style.display='none';return}
   if(!ensureMap())return;
   clearMapLayers();maybeStartGeoWatch();
@@ -1075,7 +1107,7 @@ window.openStop=async function(s){
 (function(){const nav=document.querySelector('nav');if(!nav)return;
 function syncNav(){const vv=window.visualViewport;let b=0;
 if(vv)b=Math.max(0,Math.round(window.innerHeight-(vv.height+vv.offsetTop)));
-nav.style.bottom=b+'px';document.body.style.paddingBottom='calc(env(safe-area-inset-bottom) + '+(84+b)+'px)';}
+nav.style.bottom=b+'px';document.documentElement.style.setProperty('--navpad',(84+b)+'px');}
 syncNav();
 if(window.visualViewport){visualViewport.addEventListener('resize',syncNav);visualViewport.addEventListener('scroll',syncNav)}
 window.addEventListener('resize',syncNav);window.addEventListener('orientationchange',()=>setTimeout(syncNav,300));
@@ -1083,8 +1115,12 @@ window.addEventListener('pageshow',syncNav);document.addEventListener('visibilit
 setInterval(syncNav,2000);})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 updateOfflineBar();
-loadRoutes().then(()=>{updateOfflineBar();setTab(routes.length?'near':'fav')})
-  .catch(()=>{staleData=true;updateOfflineBar();setTab('fav')});
+loadRoutes().then(()=>{updateOfflineBar();
+  const first=routes.length?'near':'fav';
+  tab=first;app=pageEl(first);setTrack(trackX(TAB_ORDER.indexOf(first)),false);
+  ['fav','route'].forEach(t=>{if(t!==first){app=pageEl(t);try{t==='fav'?viewFav():viewRoute()}catch(e){}}});
+  app=pageEl(first);setTab(first,false)})
+  .catch(()=>{staleData=true;updateOfflineBar();tab='fav';setTab('fav',false)});
 </script>
 </body>
 </html>
