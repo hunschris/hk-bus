@@ -35,7 +35,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 .eta{margin-left:auto;text-align:right;color:#7ee2a8;font-weight:600;white-space:nowrap}.eta small{display:block;color:#9db4cc;font-weight:400}
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
-#map{height:min(300px,38vh);min-height:220px;border-radius:16px;margin:10px 0;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+.mapwrap{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;margin:10px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:16px;position:relative;z-index:0;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.maptoggle{position:absolute;top:10px;right:10px;z-index:700;background:rgba(13,24,38,.9);color:#eef4fb;border:1px solid #33506e;border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
 .mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:#263c55;color:#eef4fb;padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:#35597f}.kb .wide{grid-column:span 2}
 </style>
 </head>
@@ -277,9 +277,15 @@ async function stopEta(r,stop,dir){
   return[];
 }
 let map=null,markers=[];
+function mapFixed(){return store.get('hkbus-map-fixed',true)!==false}
+function mapHtml(){const f=mapFixed();return `<div class="mapwrap${f?'':' free'}"><div id="map"></div><button class="maptoggle" onclick="toggleMapFixed()" title="切換地圖固定／隨畫面滑動">${f?'📌 固定於上方':'↕ 隨畫面滑動'}</button></div>`}
+window.toggleMapFixed=function(){const f=!mapFixed();store.set('hkbus-map-fixed',f);
+  document.querySelectorAll('.mapwrap').forEach(w=>w.classList.toggle('free',!f));
+  document.querySelectorAll('.maptoggle').forEach(b=>b.textContent=f?'📌 固定於上方':'↕ 隨畫面滑動');
+  if(map)setTimeout(()=>map.invalidateSize(),50)};
 function drawMap(stops,selSeq){
   const el=$('#map');if(!el||!window.L)return;
-  const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){el.style.display='none';return}
+  const pts=stops.filter(s=>s.lat&&s.lon);if(!pts.length){const w=el.closest('.mapwrap');if(w)w.style.display='none';else el.style.display='none';return}
   if(map){map.remove();map=null}
   map=L.map(el);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
   markers=pts.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div class="pin">${s.seq}</div>`,iconSize:[26,26]})}).addTo(map).bindPopup(`${s.seq}. ${esc(s.name)}`);
@@ -322,7 +328,7 @@ window.openRoute=async function(r,dir,highlightSeq){
     <div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>
     ${r.co!=='nlb'?`<div class="row"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button>
     <button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
-    <div id="map"></div><div class="mut">路線地圖為估算，僅供參考</div><div id="stops">載入車站中…</div>`;
+    ${mapHtml()}<div class="mut">路線地圖為估算，僅供參考</div><div id="stops">載入車站中…</div>`;
   curStops=[];
   await loadFares().catch(()=>{});
   let stops;try{stops=await routeStops(r,dir)}catch(e){$('#stops').innerHTML='載入失敗，請再試';return}
@@ -397,7 +403,7 @@ async function viewNear(){
     for(const s of raw){if(!groups.has(s[1]))groups.set(s[1],[]);groups.get(s[1]).push(s)}
     const near=[...groups.entries()].map(([name,members])=>({name,members,dist:members[0][4],lat:members[0][2],lon:members[0][3]}))
       .sort((a,b)=>a.dist-b.dist).slice(0,20);
-    $('#nearBody').innerHTML='<div id="map"></div>'+(near.length?near.map((g,i)=>
+    $('#nearBody').innerHTML=mapHtml()+(near.length?near.map((g,i)=>
       `<div class="stop" onclick='flyNear(${i},${JSON.stringify([g.members[0][0],g.name,g.lat,g.lon])})'><div class="seq">${i+1}</div><div style="flex:1">${esc(g.name)}<div class="mut">約 ${Math.round(g.dist)} 米</div><div class="near-routes" id="nr-${i}"><span class="mut">載入路線中…</span></div></div><button class="ghost" onclick='event.stopPropagation();openStop(${JSON.stringify(g.members.map(m=>m.slice(0,4)))})'>到站牌 ›</button></div>`).join('')
       :'附近 600 米內找不到車站。');
     if(window.L&&near.length){if(map)map.remove();map=L.map('map').setView([la,lo],16);
