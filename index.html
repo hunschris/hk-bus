@@ -25,7 +25,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
 #map{height:300px;border-radius:16px;margin:10px 0;z-index:0}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
-.mut{color:#9db4cc;font-size:13px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}
+.mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}
 </style>
 </head>
 <body>
@@ -48,6 +48,9 @@ function isFavStop(f){return getFavStops().some(x=>favKey(x)===favKey(f))}
 function toggleFavStop(f){let list=getFavStops();const k=favKey(f);
   list=list.some(x=>favKey(x)===k)?list.filter(x=>favKey(x)!==k):[...list,f];
   store.set('hkbus-fav',list);return list.some(x=>favKey(x)===k)}
+function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,10):[]}
+function recordRecent(route){const r=String(route||'').trim().toUpperCase();if(!r)return;
+  store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,10))}
 async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function loadRoutes(){
   const [kmb,ctb,nlb]=await Promise.allSettled([
@@ -100,12 +103,17 @@ window.openFavStop=function(i){
   openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.dir,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
 };
 function viewRoute(){
-  app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off"><div id="res" class="mut" style="margin-top:10px">輸入路線號搜尋</div>`;
+  const recents=getRecents();
+  const recentHtml=recents.length?`<div class="recent"><span class="mut">最近搜尋</span>`+
+    recents.map(r=>`<button class="chip" onclick="searchRecent('${esc(r)}')">${esc(r)}</button>`).join('')+
+    `<button class="chip" style="background:none;color:#9db4cc" onclick="store.set('hkbus-recent',[]);viewRoute()">清除</button></div>`:'';
+  app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off">${recentHtml}<div id="res" class="mut" style="margin-top:10px">輸入路線號搜尋</div>`;
   const q=$('#q');q.focus();
   q.oninput=()=>{const v=q.value.trim().toUpperCase();if(!v){$('#res').innerHTML='輸入路線號搜尋';return}
     const rs=routes.filter(r=>r.route.toUpperCase().startsWith(v)).slice(0,40);
     $('#res').innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
 }
+window.searchRecent=function(r){const q=$('#q');if(!q)return;q.value=r;q.oninput()}
 async function routeStops(r,dir){
   if(r.co==='kmb'){
     const d=dir==='I'?'inbound':'outbound';
@@ -165,6 +173,7 @@ function selectStop(seq){
   const el=document.querySelector(`.stop[data-seq="${seq}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
 }
 window.openRoute=async function(r,dir,highlightSeq){
+  recordRecent(r.route);
   dir=dir||r.bound||'O';cur={r,dir};
   app.innerHTML=`<div class="row"><button class="ghost" onclick="setTab('${tab}')">‹ 返回</button>
     <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(r.coName)}</span></h2></div>
