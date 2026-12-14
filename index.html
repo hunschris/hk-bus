@@ -221,7 +221,7 @@ function viewRoute(){
   const recents=getRecents();
   const recentHtml=recents.length?`<div class="recent"><span class="mut">最近搜尋</span>`+
     recents.map(r=>`<button class="chip" onclick="searchRecent('${esc(r)}')">${esc(r)}</button>`).join('')+
-    `</div>`:'';
+    `<button class="chip" style="background:none;color:#9db4cc" onclick="store.set('hkbus-recent',[]);viewRoute()">清除</button></div>`:'';
   const kbBtn=k=>`<button data-key="${k}" onclick="kbPress('${k}')">${k}</button>`;
   const kbHtml='<div class="kb num">'+'1234567890'.split('').map(kbBtn).join('')+'</div>'+
     '<div class="kb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(kbBtn).join('')+
