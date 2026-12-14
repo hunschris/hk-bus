@@ -21,6 +21,7 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 .route b{font-size:20px}.dest{color:#b9cadd;font-size:14px}.co{font-size:12px;color:#ffd166}
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid #263c55;cursor:pointer}.stop.sel{background:#1d3550;border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
+.notify{display:flex;align-items:center;gap:8px;padding:6px 4px 12px 52px;color:#9db4cc;font-size:14px}.notify input[type=time]{background:#1b2a3d;color:#fff;border:1px solid #33506e;border-radius:8px;padding:4px 8px;font-size:15px}.notify button{background:#1b2a3d;color:#9db4cc;border:1px solid #33506e;border-radius:999px;padding:5px 14px;font-size:14px}.notify button.on{background:#0b6e4f;color:#fff;border-color:#0b6e4f}
 .eta{margin-left:auto;text-align:right;color:#7ee2a8;font-weight:600;white-space:nowrap}.eta small{display:block;color:#9db4cc;font-weight:400}
 nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
@@ -48,6 +49,51 @@ function isFavStop(f){return getFavStops().some(x=>favKey(x)===favKey(f))}
 function toggleFavStop(f){let list=getFavStops();const k=favKey(f);
   list=list.some(x=>favKey(x)===k)?list.filter(x=>favKey(x)!==k):[...list,f];
   store.set('hkbus-fav',list);return list.some(x=>favKey(x)===k)}
+
+const PUSH_API='https://hk-weather-push.hunschrischan.workers.dev';
+function getNotify(){return store.get('hkbus-notify',{})}
+async function ensurePushSub(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
+    throw new Error('呢個瀏覽器唔支援推送通知（iPhone 要先將巴士版加入主畫面，再由主畫面開啟）');
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted')throw new Error('通知權限未批准，請喺設定入面允許通知');
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){
+    const {publicKey}=await j(PUSH_API+'/vapid-public-key');
+    const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  }
+  return sub.toJSON();
+}
+async function syncSchedule(f,setting){
+  const sub=await ensurePushSub();
+  const dest=f.dir==='I'?f.orig:f.dest;
+  const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time};
+  const r=await fetch(PUSH_API+'/bus-schedule'+(setting.on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,schedule})});
+  if(!r.ok)throw new Error('儲存排程失敗（'+r.status+'）');
+}
+window.toggleNotify=async function(i){
+  const f=getFavStops()[i];if(!f)return;
+  const all=getNotify(),k=favKey(f),cur=all[k]||{time:'08:00',on:false};
+  const next={time:cur.time||'08:00',on:!cur.on};
+  try{await syncSchedule(f,next);all[k]=next;store.set('hkbus-notify',all);viewFav();
+    if(next.on)alert('預約通知已開啟：每日 '+next.time+' 推送 '+f.route+' '+f.stopName+' 下兩班到站時間。');
+  }catch(e){alert(e.message||'設定失敗，請再試')}
+};
+window.changeNotifyTime=async function(i,v){
+  const f=getFavStops()[i];if(!f||!v)return;
+  const all=getNotify(),k=favKey(f),cur=all[k]||{time:'08:00',on:false};
+  cur.time=v;all[k]=cur;store.set('hkbus-notify',all);
+  if(cur.on){try{await syncSchedule(f,cur)}catch(e){alert(e.message||'更新時間失敗')}}
+};
+window.removeFav=async function(i){
+  const f=getFavStops()[i];if(!f)return;
+  const all=getNotify(),k=favKey(f);
+  if(all[k]&&all[k].on){try{await syncSchedule(f,{time:all[k].time,on:false})}catch(e){}}
+  delete all[k];store.set('hkbus-notify',all);
+  toggleFavStop(f);viewFav();
+};
 function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,10):[]}
 function recordRecent(route){const r=String(route||'').trim().toUpperCase();if(!r)return;
   store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,10))}
@@ -105,7 +151,8 @@ function viewFav(){
       return `<div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
         <div>${esc(f.stopName)}<div class="mut">${esc(f.coName||'')} · 往 ${esc(dest||'')}</div></div>
         <div class="eta">${times.length?etaText(times[0]):'—'}${times[1]?`<small>下一班 ${etaText(times[1])}</small>`:''}</div>
-        <button class="fav" title="取消收藏" onclick="event.stopPropagation();toggleFavStop(getFavStops()[${i}]);viewFav()">★</button></div>`;
+        <button class="fav" title="取消收藏" onclick="event.stopPropagation();removeFav(${i})">★</button></div>
+        ${(()=>{const n=getNotify()[favKey(f)]||{time:'08:00',on:false};return `<div class="notify" onclick="event.stopPropagation()">🔔 預約通知 每日 <input type="time" value="${n.time||'08:00'}" onchange="changeNotifyTime(${i},this.value)"> <button class="${n.on?'on':''}" onclick="toggleNotify(${i})">${n.on?'已開啟':'開啟'}</button></div>`})()}`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
   render();clearInterval(timer);timer=setInterval(render,30000);
