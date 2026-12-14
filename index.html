@@ -30,7 +30,7 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
 .favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none}.favitem.expanded .stop{padding-bottom:2px}.favtoggle{background:none;color:var(--muted);font-size:20px;line-height:1;padding:6px 2px 6px 6px;flex:none;transition:transform .18s ease}.favitem.expanded .favtoggle{transform:rotate(180deg)}
-#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:column;align-items:flex-start;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched{color:var(--green);font-size:13px}
+#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:column;align-items:flex-start;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favitem.expanded .schedline{padding-bottom:2px}
 .modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
 .modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
@@ -281,11 +281,11 @@ function viewFav(){
       const dest=f.dir==='I'?f.orig:f.dest;
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
-        <div>${esc(f.stopName)}<div class="mut">${esc(coLabel(f))} · 往 ${esc(dest||'')}</div></div>
+        <div><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div></div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)">⌄</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];const sched=n&&n.on?`<span class="sched">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</span>`:'';return `<div class="notify" onclick="event.stopPropagation()">${sched}<button onclick="openNotify(this)">🔔 預約通知</button></div>`})()}</div>`;
+        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button></div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
