@@ -38,10 +38,16 @@ nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null;
+let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
-// URL fragment 一次性匯入收藏：#fav=5C,5P
-if(location.hash.startsWith('#fav=')){const list=location.hash.slice(5).split(',').filter(Boolean).map(r=>({route:r.toUpperCase()}));if(list.length)store.set('hkbus-fav',list);history.replaceState(null,'',location.pathname);}
+// 舊 #fav= 路線收藏匯入已停用（收藏改為收藏車站）
+if(location.hash.startsWith('#fav='))history.replaceState(null,'',location.pathname);
+function favKey(f){return [f.co,f.route,f.dir,f.service||1,f.stopId].join('|')}
+function getFavStops(){const v=store.get('hkbus-fav',[]);return Array.isArray(v)?v.filter(f=>f&&f.stopId&&f.route&&f.co):[]}
+function isFavStop(f){return getFavStops().some(x=>favKey(x)===favKey(f))}
+function toggleFavStop(f){let list=getFavStops();const k=favKey(f);
+  list=list.some(x=>favKey(x)===k)?list.filter(x=>favKey(x)!==k):[...list,f];
+  store.set('hkbus-fav',list);return list.some(x=>favKey(x)===k)}
 async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function loadRoutes(){
   const [kmb,ctb,nlb]=await Promise.allSettled([
@@ -69,12 +75,30 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.datase
 
 function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><b>${esc(r.route)}</b> <span class="co">${esc(r.coName)}</span><div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
 function viewFav(){
-  const favs=store.get('hkbus-fav',[]);
-  app.innerHTML='<h2>收藏路線</h2>'+(favs.length?favs.map(f=>{
-    const rs=routes.filter(r=>r.route===f.route);
-    return rs.length?rs.slice(0,4).map(routeBtn).join(''):`<div class="card">${esc(f.route)}（找不到路線）</div>`;
-  }).join(''):'<div class="card">未有收藏。去「路線」搜尋，再撳 ☆ 加入收藏。</div>');
+  const favs=getFavStops();
+  if(!favs.length){app.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
+  app.innerHTML='<h2>收藏車站</h2><div id="favList">載入到站時間中…</div>';
+  async function render(){
+    const list=getFavStops();if(tab!=='fav')return;
+    if(!list.length){viewFav();return}
+    const etas=await Promise.all(list.map(f=>stopEta(
+      {co:f.co,route:f.route,service:f.service,nlbId:f.nlbId},{id:f.stopId,seq:f.seq},f.dir)));
+    if(tab!=='fav')return;
+    $('#favList').innerHTML=list.map((f,i)=>{
+      const times=(etas[i]||[]).filter(Boolean).slice(0,3);
+      const dest=f.dir==='I'?f.orig:f.dest;
+      return `<div class="stop" onclick='openFavStop(${i})'><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
+        <div>${esc(f.stopName)}<div class="mut">${esc(f.coName||'')} · 往 ${esc(dest||'')}</div></div>
+        <div class="eta">${times.length?etaText(times[0]):'—'}${times[1]?`<small>下一班 ${etaText(times[1])}</small>`:''}</div>
+        <button class="fav" title="取消收藏" onclick="event.stopPropagation();toggleFavStop(getFavStops()[${i}]);viewFav()">★</button></div>`;
+    }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
+  }
+  render();clearInterval(timer);timer=setInterval(render,30000);
 }
+window.openFavStop=function(i){
+  const f=getFavStops()[i];if(!f)return;
+  openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.dir,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
+};
 function viewRoute(){
   app.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off"><div id="res" class="mut" style="margin-top:10px">輸入路線號搜尋</div>`;
   const q=$('#q');q.focus();
@@ -140,19 +164,15 @@ function selectStop(seq){
   document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
   const el=document.querySelector(`.stop[data-seq="${seq}"]`);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
 }
-window.openRoute=async function(r,dir){
+window.openRoute=async function(r,dir,highlightSeq){
   dir=dir||r.bound||'O';cur={r,dir};
-  const favs=store.get('hkbus-fav',[]);const isFav=favs.some(f=>f.route===r.route);
   app.innerHTML=`<div class="row"><button class="ghost" onclick="setTab('${tab}')">‹ 返回</button>
-    <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(r.coName)}</span></h2>
-    <button class="fav" id="favBtn">${isFav?'★':'☆'}</button></div>
+    <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(r.coName)}</span></h2></div>
     <div class="mut" style="margin:8px 0">${dir==='O'?esc(r.orig)+' → '+esc(r.dest):esc(r.dest)+' → '+esc(r.orig)}</div>
     ${r.co!=='nlb'?`<div class="row"><button class="${dir==='O'?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"O")'>往 ${esc(r.dest)}</button>
     <button class="${dir==='I'?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"I")'>往 ${esc(r.orig)}</button></div>`:''}
     <div id="map"></div><div class="mut">路線地圖為估算，僅供參考</div><div id="stops">載入車站中…</div>`;
-  $('#favBtn').onclick=()=>{let f=store.get('hkbus-fav',[]);
-    f=f.some(x=>x.route===r.route)?f.filter(x=>x.route!==r.route):[...f,{route:r.route}];
-    store.set('hkbus-fav',f);$('#favBtn').textContent=f.some(x=>x.route===r.route)?'★':'☆';};
+  curStops=[];
   await loadFares().catch(()=>{});
   let stops;try{stops=await routeStops(r,dir)}catch(e){$('#stops').innerHTML='載入失敗，請再試';return}
   if(!stops.length){$('#stops').innerHTML='此方向無車站資料';return}
@@ -164,16 +184,20 @@ window.openRoute=async function(r,dir){
       for(let i=0;i<stops.length;i+=6){await Promise.all(stops.slice(i,i+6).map(async s=>etas.set(s.seq,await stopEta(r,s,dir))))}
     }
     if(!cur||cur.r!==r)return;
-    $('#stops').innerHTML=stops.map(s=>{
+    curStops=stops;
+    $('#stops').innerHTML=stops.map((s,idx)=>{
       const list=(etas.get(s.seq)||[]).filter(Boolean).slice(0,3);
       const fare=s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
         :fareAt(r.co,r.route,dir,r.service||1,s.seq);
+      const fav={co:r.co,coName:r.coName,route:r.route,dir,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon};
       return `<div class="stop" data-seq="${s.seq}" onclick="selectStop(${s.seq})"><div class="seq">${s.seq}</div>
         <div>${esc(s.name)}${fare?`<div class="mut">成人 ${esc(fare)}</div>`:''}</div>
-        <div class="eta">${list.length?etaText(list[0]):'—'}${list[1]?`<small>下一班 ${etaText(list[1])}</small>`:''}</div></div>`;
+        <div class="eta">${list.length?etaText(list[0]):'—'}${list[1]?`<small>下一班 ${etaText(list[1])}</small>`:''}</div>
+        <button class="fav" title="收藏此站" onclick="event.stopPropagation();this.textContent=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')})?'★':'☆'">${isFavStop(fav)?'★':'☆'}</button></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}</div>`;
   }
   await renderEtas();
+  if(highlightSeq)selectStop(highlightSeq);
   clearInterval(timer);timer=setInterval(renderEtas,30000);
 };
 async function viewNear(){
@@ -205,14 +229,18 @@ window.openStop=async function(s){
     try{
       if(isKmb){const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${id}`);
         const seen=new Map();for(const e of d.data){const k=e.route+e.dir;if(!seen.has(k))seen.set(k,[]);seen.get(k).push(e)}
-        rows=[...seen.values()].map(list=>({route:list[0].route,dest:list[0].dest_tc,etas:list.map(e=>e.eta)}));}
+        rows=[...seen.values()].map(list=>({route:list[0].route,dir:list[0].dir,seq:list[0].seq,co:'kmb',coName:'九巴/龍運',dest:list[0].dest_tc,etas:list.map(e=>e.eta)}));}
       else{const d=await j(`https://rt.data.gov.hk/v1/transport/batch/stop-eta/CTB/${id}?lang=zh-hant`).catch(()=>null);
         const data=(d&&d.data)||[];const seen=new Map();
         for(const e of data){const k=e.route+e.dir;if(!seen.has(k))seen.set(k,[]);seen.get(k).push(e)}
-        rows=[...seen.values()].map(list=>({route:list[0].route,dest:list[0].dest||'',etas:list.map(e=>e.eta)}));}
+        rows=[...seen.values()].map(list=>({route:list[0].route,dir:list[0].dir,seq:list[0].seq,co:'ctb',coName:'城巴',dest:list[0].dest||'',etas:list.map(e=>e.eta)}));}
     }catch(e){}
-    $('#board').innerHTML=rows.length?rows.map(r=>`<div class="stop"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(r.route)}</div>
-      <div>往 ${esc(r.dest)}</div><div class="eta">${etaText(r.etas[0])}${r.etas[1]?`<small>下一班 ${etaText(r.etas[1])}</small>`:''}</div></div>`).join('')
+    $('#board').innerHTML=rows.length?rows.map(r=>{
+      const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,orig:'',dest:r.dir==='I'?'':r.dest,stopId:id,seq:r.seq,stopName:name};
+      if(r.dir==='I')fav.orig=r.dest;
+      return `<div class="stop"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(r.route)}</div>
+      <div>往 ${esc(r.dest)}</div><div class="eta">${etaText(r.etas[0])}${r.etas[1]?`<small>下一班 ${etaText(r.etas[1])}</small>`:''}</div>
+      <button class="fav" title="收藏此站" onclick="event.stopPropagation();this.textContent=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')})?'★':'☆'">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
       :'暫時無到站資料。';
   }
   await render();clearInterval(timer);timer=setInterval(render,30000);
