@@ -22,9 +22,9 @@ button.ghost{background:#263c55}.row{display:flex;gap:8px;align-items:center;fle
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid #263c55;cursor:pointer}.stop.sel{background:#1d3550;border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
 .eta{margin-left:auto;text-align:right;color:#7ee2a8;font-weight:600;white-space:nowrap}.eta small{display:block;color:#9db4cc;font-weight:400}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
+nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:flex;background:rgba(13,24,38,.96);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
 nav button{flex:1;background:transparent;color:#9db4cc}nav button.on{background:#1f6fb8;color:#fff}
-#map{height:300px;border-radius:16px;margin:10px 0;z-index:0}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+#map{height:min(300px,38vh);min-height:220px;border-radius:16px;margin:10px 0;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:600;box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 14px #0e1622}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
 .mut{color:#9db4cc;font-size:13px}.chip{background:#263c55;color:#eef4fb;padding:7px 14px;font-size:15px}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:#ffd166;background:none;font-size:20px;padding:4px}.rchip{background:#263c55;color:#ffd166;padding:4px 10px;font-size:13px;font-weight:600}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 </style>
 </head>
@@ -188,8 +188,6 @@ window.flyToStop=function(seq){
   document.querySelectorAll('.stop').forEach(el=>el.classList.toggle('sel',+el.dataset.seq===seq));
   const st=curStops.find(x=>x.seq===seq);
   const m=markers.find(x=>x._seq===seq);
-  const mapEl=$('#map');
-  if(mapEl)mapEl.scrollIntoView({behavior:'smooth',block:'center'});
   if(map&&st&&st.lat&&st.lon){
     map.flyTo([st.lat,st.lon],17,{duration:1.2});
     if(m)setTimeout(()=>m.openPopup(),1250);
@@ -197,8 +195,6 @@ window.flyToStop=function(seq){
 };
 window.flyNear=function(i,s){
   document.querySelectorAll('#nearBody .stop').forEach((el,j)=>el.classList.toggle('sel',j===i));
-  const mapEl=$('#map');
-  if(mapEl)mapEl.scrollIntoView({behavior:'smooth',block:'center'});
   const m=markers[i];
   if(map&&s[2]&&s[3]){
     map.flyTo([s[2],s[3]],17,{duration:1.2});
