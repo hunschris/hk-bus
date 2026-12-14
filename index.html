@@ -195,7 +195,7 @@ function renderLabelModal(){
     `<button class="labelchip ${cur===v?'on':''}" onclick="setFavLabel('${v}')">${v==='返工'?'💼':'🏠'} ${v}</button>`).join('');
   const el=$('#notifyModal');el.hidden=false;
   el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeLabel()"><div class="modal">
-    <h3>🏷️ 標記</h3>
+    <h3>📌 標記</h3>
     <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}</div>
     <div class="labelrow">${presets}</div>
     <div class="row"><input type="text" id="labelInput" maxlength="12" placeholder="自訂標記，例如 接小朋友" value="${cur&&cur!=='返工'&&cur!=='返屋企'?esc(cur):''}"></div>
@@ -279,7 +279,7 @@ function jointPartners(r){
 function coLabel(r){const ps=jointPartners(r);return ps.length?[r,...ps].map(x=>CO_SHORT[x.co]).join('＋')+'聯營':(r.coName||CO_SHORT[r.co]||'')}
 function partnerDir(p,destTerm){return termSim(p.dest,destTerm)?(p.bound||'O'):(p.bound==='I'?'O':'I')}
 function etaHtml(items){
-  const list=(items||[]).filter(x=>x&&x.t).sort((a,b)=>a.t<b.t?-1:1).slice(0,3);
+  const list=(items||[]).filter(x=>x&&x.t).sort((a,b)=>(new Date(a.t)-new Date(b.t))||((a.est?1:0)-(b.est?1:0))).slice(0,3);
   if(!list.length)return'—';
   const joint=new Set(list.map(x=>x.co)).size>1;
   const tag=x=>joint&&x.co?` · ${CO_SHORT[x.co]}`:'';
@@ -340,11 +340,11 @@ function viewFav(){
       const dest=f.dir==='I'?f.orig:f.dest;
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="seq" style="width:auto;padding:0 10px;border-radius:999px">${esc(f.route)}</div>
-        <div><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">🏷️ ${esc(f.label)}</span>`:''}</div>
+        <div><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)">⌄</button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">🏷️ ${f.label?'標記：'+esc(f.label):'標記'}</button></div></div>`;
+        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">📌 ${f.label?'標記：'+esc(f.label):'標記'}</button></div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
@@ -543,7 +543,7 @@ function loadFreq(){
 }
 async function supplementThirdEta(f,items){
   try{
-    const own=items.filter(x=>x.t&&x.co===f.co).sort((a,b)=>a.t<b.t?-1:1);
+    const own=items.filter(x=>x.t&&x.co===f.co).sort((a,b)=>new Date(a.t)-new Date(b.t));
     if(own.length!==2)return;
     await loadFreq();if(!freqData)return;
     const entry=freqData.freq[`${f.co}|${f.route}|${f.dir}|${f.service||1}`]
