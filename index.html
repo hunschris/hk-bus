@@ -57,6 +57,14 @@ nav{flex:none;display:flex;background:var(--nav);padding:8px 8px calc(max(env(sa
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
 .mapwrap{position:sticky;top:0;z-index:600;margin:6px -14px 4px;background:var(--bg);padding:6px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:0;position:relative;z-index:0}.maptoggle{position:absolute;top:16px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:58px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
 .mut{color:var(--muted);font-size:13px}#offlineBar{flex:none;display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:8px 15px;font-size:16px;font-weight:700}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{background:var(--chip);color:var(--gold);padding:5px 11px;font-size:15px;font-weight:700}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
+/* 路線搜尋：鍵盤固定底部（貼 tab bar 上面，好似系統鍵盤），結果喺上面捲 */
+.page.searchpage{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.searchtop{flex:none}
+.searchres{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:10px;padding-bottom:8px}
+.kbdock{flex:none;margin:0 -14px;padding:8px 14px 10px;background:var(--nav);border-top:1px solid var(--line)}
+.kbdock .kb.num{margin-top:0}
+.kbdock .kb button{padding:11px 0}
+@media (max-height:600px){.kbdock .kb button{padding:7px 0;font-size:15px}.kbdock{padding-top:6px;padding-bottom:6px}}
 </style>
 </head>
 <body>
@@ -371,7 +379,7 @@ function swipeDx(s,t){
 document.addEventListener('touchstart',e=>{
   swipeStart=null;
   if(e.touches.length!==1||favDrag)return;
-  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,input,textarea,select'))return;
+  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,.kbdock,input,textarea,select'))return;
   const t=e.touches[0];
   swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false,lastX:t.clientX,lastTime:Date.now(),vel:0};
 },{passive:true});
@@ -579,11 +587,12 @@ function viewRoute(){
   const kbHtml='<div class="kb num">'+'1234567890'.split('').map(kbBtn).join('')+'</div>'+
     '<div class="kb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(kbBtn).join('')+
     '<button class="wide" onclick="kbPress(\'DEL\')">⌫ 刪除</button></div>';
-  el.innerHTML=`<h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}${kbHtml}<div id="res" class="mut" style="margin-top:10px"></div>`;
+  el.classList.add('searchpage');
+  el.innerHTML=`<div class="searchtop"><h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}</div><div id="res" class="mut searchres"></div><div class="kbdock">${kbHtml}</div>`;
   const q=el.querySelector('#q');
   q.oninput=()=>{const v=q.value.trim().toUpperCase();updateKb(v);const res=el.querySelector('#res');if(!res)return;if(!v){res.innerHTML='';return}
     const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
-    res.innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';};
+    res.innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';res.scrollTop=0;};
   updateKb('');
 }
 window.updateKb=function(v){const next=new Set();for(const r of routes){const rn=r.route.toUpperCase();if(rn.startsWith(v)&&rn.length>v.length)next.add(rn[v.length])}
@@ -960,7 +969,7 @@ window.flyNear=function(i,s){
 };
 window.openRoute=async function(r,dir,highlightSeq){
   recordRecent(r.route);
-  const owner=tab,ownerEl=pageEl(owner);
+  const owner=tab,ownerEl=pageEl(owner);ownerEl.classList.remove('searchpage');
   const token=(pageState[owner].token=(pageState[owner].token||0)+1);
   dir=dir||r.bound||'O';cur={r,dir};
   const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
@@ -1105,7 +1114,7 @@ async function viewNear(){
   },()=>{const nb=el.querySelector('#nearBody');if(nb&&!nb.querySelector('.stop'))nb.innerHTML='<div class="mut">定位被拒絕或失敗，請用下面搜尋車站名。</div>';if(tab==='near')ensureMap(el.querySelector('#map'))},{timeout:10000,maximumAge:60000});
 }
 window.openStop=async function(s){
-  const owner=tab,ownerEl=pageEl(owner);
+  const owner=tab,ownerEl=pageEl(owner);ownerEl.classList.remove('searchpage');
   const token=(pageState[owner].token=(pageState[owner].token||0)+1);
   Object.assign(pageState[owner],{init:true,kind:'board',refresh:null,mapRedraw:null,geo:false});
   clearInterval(timer);stopGeoWatch();
