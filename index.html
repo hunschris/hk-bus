@@ -231,9 +231,9 @@ window.confirmCustomLabel=function(){
   if(!v.trim()){alert('請輸入標記，或者揀返工／返屋企');return}
   setFavLabel(v);
 };
-function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,10):[]}
+function getRecents(){const v=store.get('hkbus-recent',[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x).slice(0,5):[]}
 function recordRecent(route){const r=String(route||'').trim().toUpperCase();if(!r)return;
-  store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,10))}
+  store.set('hkbus-recent',[r,...getRecents().filter(x=>x!==r)].slice(0,5))}
 let staleData=false,lastDataAt=+store.get('hkbus-last-update',0)||0;
 function fmtTime(t){return t?new Date(t).toLocaleTimeString('zh-HK',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—'}
 function isOffline(){return !navigator.onLine||staleData}
