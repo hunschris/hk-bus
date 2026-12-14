@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-HK">
+<html lang="zh-Hant-HK" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,15 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>香港巴士到站</title>
-<script>try{var __tm=JSON.parse(localStorage.getItem('hkbus-theme'));if(!['dark','light','auto'].includes(__tm))__tm='auto';document.documentElement.dataset.themeMode=__tm;document.documentElement.dataset.theme=__tm==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):__tm}catch(e){document.documentElement.dataset.themeMode='auto';document.documentElement.dataset.theme='dark'}</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#0e1622;--text:#eef4fb;--muted:#9db4cc;--dest:#b9cadd;--card:#182636;--input:#101d2c;--border:#33506e;--line:#263c55;--chip:#263c55;--chip2:#1b2a3d;--chip-active:#35597f;--sel:#1d3550;--nav:rgba(13,24,38,.96);--gold:#ffd166;--green:#7ee2a8;--fav-off:#8a97a8;--danger:#ff8a8a;--danger-border:#6e3333;--warn-bg:#4a3510}
-html[data-theme="light"]{color-scheme:light;--bg:#eef3f8;--text:#14202e;--muted:#5b7186;--dest:#41586c;--card:#ffffff;--input:#ffffff;--border:#b9cbdc;--line:#d7e2ec;--chip:#e1ebf4;--chip2:#e8eff6;--chip-active:#c9dcee;--sel:#dcebf7;--nav:rgba(255,255,255,.96);--gold:#a96f00;--green:#0f7a45;--fav-off:#93a5b5;--danger:#c62828;--danger-border:#e0a3a3;--warn-bg:#fff3d6}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.theme-switch{display:flex;background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:3px;gap:2px;flex:none;margin-top:2px}
-.theme-switch button{background:transparent;color:var(--muted);padding:5px 9px;font-size:12px;border-radius:999px;white-space:nowrap}
-.theme-switch button.on{background:#1f6fb8;color:#fff}
 html[data-theme="dark"] .leaflet-tile-pane{filter:invert(90%) hue-rotate(180deg) brightness(.92) contrast(.9)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
 .leaflet-bar a{background:var(--card);color:var(--text);border-bottom-color:var(--line)}
@@ -53,7 +48,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 </style>
 </head>
 <body>
-<header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div><div class="theme-switch" role="group" aria-label="主題"><button data-theme-mode="dark" onclick="setThemeMode('dark')">🌙 深色</button><button data-theme-mode="light" onclick="setThemeMode('light')">☀️ 淺色</button><button data-theme-mode="auto" onclick="setThemeMode('auto')">自動</button></div></header>
+<header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div></header>
 <div id="offlineBar"></div><main id="app">載入路線中…</main>
 <nav>
 <button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
@@ -65,13 +60,6 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
-function applyTheme(){const mode=store.get('hkbus-theme','auto');const eff=mode==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode;
-  document.documentElement.dataset.theme=eff;document.documentElement.dataset.themeMode=mode;
-  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=eff==='dark'?'#0b3d66':'#eef3f8';
-  document.querySelectorAll('[data-theme-mode]').forEach(b=>b.classList.toggle('on',b.dataset.themeMode===mode))}
-function setThemeMode(mode){store.set('hkbus-theme',mode);applyTheme()}
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(store.get('hkbus-theme','auto')==='auto')applyTheme()});
-applyTheme();
 // 舊 #fav= 路線收藏匯入已停用（收藏改為收藏車站）
 if(location.hash.startsWith('#fav='))history.replaceState(null,'',location.pathname);
 function favKey(f){return [f.co,f.route,f.dir,f.service||1,f.stopId].join('|')}
