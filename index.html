@@ -125,7 +125,7 @@ window.toggleNotifyDay=function(d){
   notifyEdit.days=notifyEdit.days.includes(d)?notifyEdit.days.filter(x=>x!==d):[...notifyEdit.days,d].sort();
   renderNotifyModal();
 };
-window.setNotifyEveryDay=function(){notifyEdit.days=[0,1,2,3,4,5,6];renderNotifyModal()};
+window.setNotifyEveryDay=function(){notifyEdit.days=notifyEdit.days.length===7?[]:[0,1,2,3,4,5,6];renderNotifyModal()};
 window.closeNotify=function(){notifyEdit=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
 window.confirmNotify=async function(){
   const f=getFavStops()[notifyEdit.i];if(!f)return;
