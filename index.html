@@ -1442,7 +1442,7 @@ window.openRoute=async function(r,dir,highlightSeq){
   const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
   const from=dir===baseDir?r.orig:r.dest,to=dir===baseDir?r.dest:r.orig;
   ownerEl.innerHTML=`<div class="routehead"><button class="ghost backbtn" onclick="goBack('${owner}')">‹ 返回</button>
-    <h2>${esc(r.route)} <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2>
+    <h2><span class="${badgeClass(r)}">${esc(r.route)}</span> <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2>
     ${r.co!=='nlb'?`<div class="dirbtns"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button><button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
     ${r.co==='nlb'?`<div class="mut" style="flex:1 1 100%">${esc(from)+' → '+esc(to)}</div>`:''}</div>
     ${mapHtml(true)}<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div><div id="stops">載入車站中…</div>`;
