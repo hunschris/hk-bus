@@ -81,7 +81,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .seqleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.stopitem:not(.boarditem) .seqleft{width:40px}.seqleft .fav{padding:2px 10px;line-height:1.25}
 .stopitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.stopitem.expanded .favtoggle svg{transform:rotate(180deg)}
 .stopexpand{display:none;padding:4px 4px 12px 54px}.stopitem.expanded .stopexpand{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.stopexpand .alightbtn{margin-top:0;padding:6px 16px;font-size:14px}
-.boarditem .stopexpand{padding-left:4px}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.expandbtn.on,.notify>button.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
+.boarditem .stopexpand{padding-left:4px}.etaalertline{color:var(--green);font-size:13px;margin-top:2px;line-height:1.4;word-break:break-word}.etaalertline[hidden]{display:none}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.expandbtn.on,.notify>button.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
 #alightBar{flex:none;display:none;margin:0 14px 8px;padding:10px 12px;border-radius:14px;background:#123a5c;border:1px solid #2b6ea8}
 #alightBar.show{display:flex;gap:10px;align-items:center}
 #alightBar.warn{background:#5c3a12;border-color:#a8742b}
@@ -222,6 +222,12 @@ window.deleteNotify=async function(){
 // 開 app／每 30 秒檢查一次，清走已推嘅本地狀態。
 function getEtaAlerts(){const v=store.get('hkbus-eta-alerts',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
 function etaAlertActive(key){const a=getEtaAlerts()[key];return a&&a.expiresAt>Date.now()?a:null}
+// 已設定到站前提醒：收費（到站牌係公司名）下面一行綠字，唔使開下拉都見到。
+// 永遠 render 一個 div（冇設定就 hidden），設定/取消/推送後 refresh 即時更新，唔使重建列表。
+function etaAlertLineHtml(f){
+  const key=favKey(f),a=etaAlertActive(key);
+  return `<div class="etaalertline" data-etaalertline="${esc(key)}"${a?'':' hidden'}>${a?`⏰ 已設定到站前提醒（提前 ${a.leadMin} 分鐘）`:''}</div>`;
+}
 function etaAlertBtnHtml(f,seq){
   const key=favKey(f),a=etaAlertActive(key);
   const arg=JSON.stringify(f).replace(/"/g,'&quot;');
@@ -232,6 +238,11 @@ function refreshEtaAlertButtons(){
     const a=etaAlertActive(b.dataset.etaalertkey);
     b.classList.toggle('on',!!a);
     b.textContent=a?`⏰ 已設定（提前 ${a.leadMin} 分鐘）`:'⏰ 到站前提醒';
+  });
+  document.querySelectorAll('[data-etaalertline]').forEach(el=>{
+    const a=etaAlertActive(el.dataset.etaalertline);
+    el.hidden=!a;
+    el.textContent=a?`⏰ 已設定到站前提醒（提前 ${a.leadMin} 分鐘）`:'';
   });
 }
 async function pruneFiredEtaAlerts(){
@@ -1470,7 +1481,7 @@ window.openRoute=async function(r,dir,highlightSeq){
     const fare=fareFor(s),fav=favFor(s);
     const stopKey=[r.co,r.route,dir,s.seq].join('|'),expanded=stopExpanded.has(stopKey),alightBtn=alightBtnHtml(r,dir,s);
     return `<div class="stopitem${expanded?' expanded':''}" data-stopkey="${esc(stopKey)}"><div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seqleft"><div class="seq">${s.seq}</div><button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>
-      <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
+      <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div>${etaAlertLineHtml(fav)}</div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||''}${etaAlertBtnHtml(fav,s.seq)}${navBtnHtml(s.lat,s.lon,s.name,s.id)}${alightBtn?'':'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
@@ -1670,7 +1681,7 @@ window.openStop=async function(s){
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
       const boardKey='board|'+favKey(fav),expanded=stopExpanded.has(boardKey);
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
-      <div>往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div></div><div class="eta">${etaHtml(r.items)}</div>
+      <div style="flex:1;min-width:0">往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div>${etaAlertLineHtml(fav)}</div><div class="eta">${etaHtml(r.items)}</div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button>${etaAlertBtnHtml(fav)}${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
