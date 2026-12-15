@@ -1,10 +1,10 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v33';
+const CACHE='hkbus-v34';
 const FIRED_CACHE='hkbus-eta-fired'; // 到站前提醒已推送標記，俾頁面清本地狀態
 const TILE_CACHE='hkbus-tiles-v4';
-const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json','gmb-routes.json','rmb-routes.json','freq.json','shapes.json',
+const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json','gmb-routes.json','freq.json','shapes.json',
   'icon-192.png','icon-512.png','apple-touch-icon.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
