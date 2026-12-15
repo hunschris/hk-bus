@@ -1,7 +1,8 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v24';
+const CACHE='hkbus-v25';
+const FIRED_CACHE='hkbus-eta-fired'; // 到站前提醒已推送標記，俾頁面清本地狀態
 const TILE_CACHE='hkbus-tiles-v4';
 const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json','freq.json','shapes.json',
   'icon-192.png','icon-512.png','apple-touch-icon.png',
@@ -16,7 +17,7 @@ self.addEventListener('install',e=>{
 });
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys()
-    .then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k!==TILE_CACHE).map(k=>caches.delete(k))))
+    .then(keys=>Promise.all(keys.filter(k=>k!==CACHE&&k!==TILE_CACHE&&k!==FIRED_CACHE).map(k=>caches.delete(k))))
     .then(()=>self.clients.claim()));
 });
 
@@ -143,7 +144,14 @@ self.addEventListener('fetch',e=>{
 self.addEventListener('push',e=>{
   let d={title:'🚌 巴士到站通知',body:'',url:'https://hunschris.github.io/hk-bus/'};
   try{d={...d,...e.data.json()}}catch(_){}
-  e.waitUntil(self.registration.showNotification(d.title,{body:d.body,icon:'icon-192.png',badge:'icon-192.png',data:{url:d.url}}));
+  e.waitUntil((async()=>{
+    // 到站前提醒推咗之後留標記，頁面下次檢查會清走本地「已設定」狀態
+    if(d.etaAlertId){
+      try{const c=await caches.open(FIRED_CACHE);
+        await c.put('eta-fired/'+encodeURIComponent(d.etaAlertId),new Response(String(Date.now())))}catch(_){}
+    }
+    await self.registration.showNotification(d.title,{body:d.body,icon:'icon-192.png',badge:'icon-192.png',data:{url:d.url}});
+  })());
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();

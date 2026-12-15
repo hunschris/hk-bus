@@ -81,7 +81,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .seqleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.stopitem:not(.boarditem) .seqleft{width:40px}.seqleft .fav{padding:2px 10px;line-height:1.25}
 .stopitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.stopitem.expanded .favtoggle svg{transform:rotate(180deg)}
 .stopexpand{display:none;padding:4px 4px 12px 54px}.stopitem.expanded .stopexpand{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.stopexpand .alightbtn{margin-top:0;padding:6px 16px;font-size:14px}
-.boarditem .stopexpand{padding-left:4px}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}
+.boarditem .stopexpand{padding-left:4px}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.expandbtn.on,.notify>button.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
 #alightBar{flex:none;display:none;margin:0 14px 8px;padding:10px 12px;border-radius:14px;background:#123a5c;border:1px solid #2b6ea8}
 #alightBar.show{display:flex;gap:10px;align-items:center}
 #alightBar.warn{background:#5c3a12;border-color:#a8742b}
@@ -215,6 +215,99 @@ window.deleteNotify=async function(){
   const all=getNotify();delete all[favKey(f)];store.set('hkbus-notify',all);
   closeNotify();viewFav();
 };
+// === 到站前提醒 start ===
+// 一次過提醒：揀提前幾多分鐘，Worker cron 每分鐘查 ETA，下一班入到範圍
+// 就 Web Push 一次並自動取消（鎖屏都收到，唔使保持 app 開住）。
+// 本地狀態存 hkbus-eta-alerts；推送到達時 SW 會喺 cache 留 fired 標記，
+// 開 app／每 30 秒檢查一次，清走已推嘅本地狀態。
+function getEtaAlerts(){const v=store.get('hkbus-eta-alerts',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+function etaAlertActive(key){const a=getEtaAlerts()[key];return a&&a.expiresAt>Date.now()?a:null}
+function etaAlertBtnHtml(f,seq){
+  const key=favKey(f),a=etaAlertActive(key);
+  const arg=JSON.stringify(f).replace(/"/g,'&quot;');
+  return `<button class="expandbtn etaalertbtn${a?' on':''}" data-etaalertkey="${esc(key)}"${seq?` data-etaalertseq="${seq}"`:''} title="巴士到站前推送提醒（一次過）" onclick="event.stopPropagation();openEtaAlert(${arg})">${a?`⏰ 已設定（提前 ${a.leadMin} 分鐘）`:'⏰ 到站前提醒'}</button>`;
+}
+function refreshEtaAlertButtons(){
+  document.querySelectorAll('[data-etaalertkey]').forEach(b=>{
+    const a=etaAlertActive(b.dataset.etaalertkey);
+    b.classList.toggle('on',!!a);
+    b.textContent=a?`⏰ 已設定（提前 ${a.leadMin} 分鐘）`:'⏰ 到站前提醒';
+  });
+}
+async function pruneFiredEtaAlerts(){
+  const all=getEtaAlerts();let changed=false;const now=Date.now();
+  for(const k of Object.keys(all))if(!all[k]||!all[k].expiresAt||all[k].expiresAt<now){delete all[k];changed=true}
+  if('caches' in window){
+    try{const c=await caches.open('hkbus-eta-fired');
+      for(const k of Object.keys(all)){
+        if(await c.match('eta-fired/'+encodeURIComponent(k))){
+          delete all[k];changed=true;
+          await c.delete('eta-fired/'+encodeURIComponent(k));
+        }
+      }
+    }catch(e){}
+  }
+  if(changed){
+    store.set('hkbus-eta-alerts',all);
+    refreshEtaAlertButtons();
+    if(tab==='fav'&&pageState.fav.kind==='list'&&!favDrag)viewFav();
+  }
+}
+async function syncEtaAlert(f,leadMin,on){
+  const sub=await ensurePushSub();
+  const dest=f.dir==='I'?f.orig:f.dest;
+  const alert={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',leadMin,jointPartner:f.jointPartner||null};
+  const r=await fetch(PUSH_API+'/bus-eta-alert'+(on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,alert})});
+  if(!r.ok)throw new Error('儲存提醒失敗（'+r.status+'）');
+  return r.json().catch(()=>({}));
+}
+let etaAlertEdit=null;
+window.openEtaAlert=function(f){
+  if(!f||!f.stopId)return;
+  const a=etaAlertActive(favKey(f));
+  etaAlertEdit={f,leadMin:a?a.leadMin:5,wasOn:!!a};
+  renderEtaAlertModal();
+};
+function renderEtaAlertModal(){
+  if(!etaAlertEdit)return;
+  const f=etaAlertEdit.f,dest=f.dir==='I'?f.orig:f.dest;
+  const chips=[3,5,10].map(m=>
+    `<button class="labelchip ${etaAlertEdit.leadMin===m?'on':''}" onclick="setEtaLead(${m})">提前 ${m} 分鐘</button>`).join('');
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeEtaAlert()"><div class="modal">
+    <h3>⏰ 到站前提醒</h3>
+    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}</div>
+    <div class="labelrow">${chips}</div>
+    <div style="line-height:1.6">一次過提醒：下一班巴士仲有約 <b>${etaAlertEdit.leadMin} 分鐘</b>到站時推送通知，鎖屏都收到，唔使保持 app 開住；推完自動取消。3 小時內冇車入到提醒範圍會自動取消。如果下一班已經喺 ${etaAlertEdit.leadMin} 分鐘內，會好快收到通知。iPhone 要由主畫面開啟 app 並允許通知。</div>
+    <div class="actions">
+      ${etaAlertEdit.wasOn?'<button class="danger" onclick="deleteEtaAlert()">取消提醒</button>':''}
+      <button class="ghost" onclick="closeEtaAlert()">關閉</button>
+      <button onclick="confirmEtaAlert()">${etaAlertEdit.wasOn?'更新提醒':'開始提醒'}</button>
+    </div></div></div>`;
+}
+window.setEtaLead=function(m){if(etaAlertEdit){etaAlertEdit.leadMin=m;renderEtaAlertModal()}};
+window.closeEtaAlert=function(){etaAlertEdit=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.confirmEtaAlert=async function(){
+  if(!etaAlertEdit)return;
+  const {f,leadMin}=etaAlertEdit;
+  try{
+    const res=await syncEtaAlert(f,leadMin,true);
+    const all=getEtaAlerts();
+    all[favKey(f)]={leadMin,createdAt:Date.now(),expiresAt:res.expiresAt||Date.now()+3*3600*1000};
+    store.set('hkbus-eta-alerts',all);
+    closeEtaAlert();refreshEtaAlertButtons();
+    if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
+  }catch(e){alert(e.message||'設定失敗，請再試')}
+};
+window.deleteEtaAlert=async function(){
+  if(!etaAlertEdit)return;
+  const {f,leadMin}=etaAlertEdit;
+  try{await syncEtaAlert(f,leadMin,false)}catch(e){}
+  const all=getEtaAlerts();delete all[favKey(f)];store.set('hkbus-eta-alerts',all);
+  closeEtaAlert();refreshEtaAlertButtons();
+  if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
+};
+// === 到站前提醒 end ===
 // 收藏頁撳星取消收藏：先彈確認，防誤觸（其他頁星星唔經呢度）
 let removeFavKey=null;
 window.removeFav=function(el){
@@ -225,7 +318,7 @@ window.removeFav=function(el){
   const el2=$('#notifyModal');el2.hidden=false;
   el2.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeRemoveFav()"><div class="modal">
     <h3>取消收藏？</h3>
-    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}${n&&n.on?'<br>預約通知會一齊刪除':''}</div>
+    <div class="mut">${esc(f.route)} ${esc(f.stopName)} · 往 ${esc(dest||'')}${n&&n.on?'<br>預約通知會一齊刪除':''}${etaAlertActive(removeFavKey)?'<br>到站前提醒會一齊取消':''}</div>
     <div class="actions">
       <button class="ghost" onclick="closeRemoveFav()">保留</button>
       <button class="danger" onclick="confirmRemoveFav()">確認取消</button>
@@ -239,6 +332,8 @@ window.confirmRemoveFav=async function(){
   const all=getNotify(),k=favKey(f);
   if(all[k]&&all[k].on){try{await syncSchedule(f,{time:all[k].time,on:false})}catch(e){}}
   delete all[k];store.set('hkbus-notify',all);
+  if(etaAlertActive(k)){try{await syncEtaAlert(f,etaAlertActive(k).leadMin,false)}catch(e){}
+    const ea=getEtaAlerts();delete ea[k];store.set('hkbus-eta-alerts',ea)}
   toggleFavStop(f);viewFav();
 };
 // 收藏標記：標籤存入收藏物件 label（hkbus-fav），取消收藏時一齊刪
@@ -536,7 +631,7 @@ function viewFav(){
         <div class="favmid"><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
+        ${(()=>{const n=getNotify()[favKey(f)],ea=etaAlertActive(favKey(f));return (n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:'')+(ea?`<div class="schedline">⏰ 到站前提醒：提前 ${ea.leadMin} 分鐘（一次過）</div>`:'')})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button>${etaAlertBtnHtml(f)}<button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
@@ -1378,7 +1473,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn?alightBtn+navBtnHtml(s.lat,s.lon,s.name,s.id):'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
+      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||''}${etaAlertBtnHtml(fav,s.seq)}${navBtnHtml(s.lat,s.lon,s.name,s.id)}${alightBtn?'':'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
   if(highlightSeq&&tab===owner)selectStop(highlightSeq);
   // 車費未到就後補，唔阻塞列表
@@ -1390,7 +1485,9 @@ window.openRoute=async function(r,dir,highlightSeq){
     // 夥伴對齊後更新收藏掣，收藏時記埋聯營夥伴站
     if(pageState[owner].token===token)for(const s of stops){
       const b=ownerEl.querySelector(`[data-favseq="${s.seq}"]`);
-      if(b)b.setAttribute('onclick',favOnclick(s,true))}
+      if(b)b.setAttribute('onclick',favOnclick(s,true));
+      const eb=ownerEl.querySelector(`[data-etaalertseq="${s.seq}"]`);
+      if(eb)eb.setAttribute('onclick',`event.stopPropagation();openEtaAlert(${JSON.stringify(favFor(s))})`)}
     return pMatch;
   }).catch(()=>pMatch);
   let etaGen=0;
@@ -1575,7 +1672,7 @@ window.openStop=async function(s){
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
       <div>往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div></div><div class="eta">${etaHtml(r.items)}</div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button>${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
+      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button>${etaAlertBtnHtml(fav)}${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
   pageState[owner].refresh=render;
@@ -1583,6 +1680,9 @@ window.openStop=async function(s){
   if(tab===owner){clearInterval(timer);timer=setInterval(render,30000)}
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+pruneFiredEtaAlerts();
+setInterval(pruneFiredEtaAlerts,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pruneFiredEtaAlerts()});
 updateOfflineBar();
 loadRoutes().then(()=>{updateOfflineBar();
   const first=routes.length?'near':'fav';
