@@ -99,6 +99,9 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 /* 路線搜尋：鍵盤固定底部（貼 tab bar 上面，好似系統鍵盤），結果喺上面捲 */
 .page.searchpage{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 .searchtop{flex:none}
+.searchhead{display:flex;align-items:center;gap:12px}
+.searchhead h2{flex:none;margin:0;white-space:nowrap}
+.searchhead input{flex:1 1 auto;min-width:0;width:auto;padding:11px 13px}
 .searchres{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-top:10px;padding-bottom:8px}
 .kbdock{flex:none;margin:0 -14px;padding:6px 14px 7px;background:var(--nav);border-top:1px solid var(--line)}
 .kbdock .kb{gap:5px;margin-top:6px}
@@ -768,7 +771,7 @@ function viewRoute(){
     '<div class="kb">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(kbBtn).join('')+
     '<button class="wide" onclick="kbPress(\'DEL\')">⌫ 刪除</button></div>';
   el.classList.add('searchpage');
-  el.innerHTML=`<div class="searchtop"><h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none">${recentHtml}</div><div id="res" class="mut searchres"></div><div class="kbdock">${kbHtml}</div>`;
+  el.innerHTML=`<div class="searchtop"><div class="searchhead"><h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none"></div>${recentHtml}</div><div id="res" class="mut searchres"></div><div class="kbdock">${kbHtml}</div>`;
   const q=el.querySelector('#q');
   q.oninput=()=>{const v=q.value.trim().toUpperCase();updateKb(v);const res=el.querySelector('#res');if(!res)return;if(!v){res.innerHTML='';return}
     const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
