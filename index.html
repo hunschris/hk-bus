@@ -39,7 +39,7 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .route{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:14px;padding:13px;margin:8px 0;color:var(--text)}
 .route b{font-size:22px;font-weight:800}.dest{color:var(--dest);font-size:14px}.co{font-size:12px;color:var(--gold)}
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
-.seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}.routebadge{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:54px;height:38px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-size:17px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;background:var(--chip);color:#fff}.co-kmb{background:#c62828;color:#fff}.co-lwb{background:#ef6c00;color:#111}.co-ctb{background:#fdd835;color:#111}.co-nlb{background:#1565c0;color:#fff}.co-joint-kmb-ctb{background:linear-gradient(115deg,#c62828 0 49.5%,#fdd835 50.5% 100%)}.co-joint-lwb-ctb{background:linear-gradient(115deg,#ef6c00 0 49.5%,#fdd835 50.5% 100%)}.routebadge{background-clip:padding-box}.routebadge[class*='co-joint-']{color:#111;text-shadow:0 0 3px rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.9)}.route .routebadge{margin-right:8px;vertical-align:middle}
+.seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}.routebadge{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:54px;height:38px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-size:17px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;background:var(--chip);color:#fff}.co-kmb{background:#c62828;color:#fff}.co-lwb{background:#ef6c00;color:#111}.co-ctb{background:#fdd835;color:#111}.co-nlb{background:#1565c0;color:#fff}.co-gmb{background:#1e9e4a;color:#fff}.co-joint-kmb-ctb{background:linear-gradient(115deg,#c62828 0 49.5%,#fdd835 50.5% 100%)}.co-joint-lwb-ctb{background:linear-gradient(115deg,#ef6c00 0 49.5%,#fdd835 50.5% 100%)}.routebadge{background-clip:padding-box}.routebadge[class*='co-joint-']{color:#111;text-shadow:0 0 3px rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.9)}.route .routebadge{margin-right:8px;vertical-align:middle}
 .favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none}.favitem.expanded .stop{padding-bottom:2px}.favitem .stop{gap:8px}.favleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.favleft .fav{padding:2px 10px;line-height:1.25}.favmid{flex:1 1 auto;min-width:0}.favitem .eta{flex:none}.favtoggle{width:44px;height:44px;padding:0;border-radius:50%;flex:none;align-self:center;display:flex;align-items:center;justify-content:center;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease,color .2s ease,border-color .2s ease,transform .15s ease}.favtoggle svg{width:20px;height:20px;display:block;transition:transform .28s cubic-bezier(.4,0,.2,1)}.favtoggle:active{transform:scale(.9)}.favtoggle:focus-visible{outline:2px solid #4da3e8;outline-offset:2px}.favitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.favitem.expanded .favtoggle svg{transform:rotate(180deg)}
 #favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{max-width:100%;word-break:break-word;text-align:left;background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favlabel{display:inline-block;max-width:100%;word-break:break-word;white-space:normal;line-height:1.4;margin-top:4px;background:var(--chip2);color:var(--gold);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}.labelrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.labelchip{background:var(--chip);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-size:15px}.labelchip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}.modal input[type=text]{font-size:16px}.favitem.expanded .schedline{padding-bottom:2px}
 .modal-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -111,7 +111,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 </style>
 </head>
 <body>
-<header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div></header>
+<header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴 · 專線小巴即時到站</div></div></header>
 <div id="offlineBar"></div><div id="pager"><div id="track" style="transform:translateX(0)"><main class="page" data-page="fav"><h2>收藏車站</h2><div class="mut">載入中…</div></main><main class="page" data-page="route"></main><main class="page" data-page="near">載入路線中…</main></div></div>
 <div id="alightBar"></div>
 <nav>
@@ -232,6 +232,7 @@ function etaAlertLineHtml(f){
   return `<div class="etaalertline" data-etaalertline="${esc(key)}"${a?'':' hidden'}>${a?`⏰ 已設定到站前提醒（提前 ${a.leadMin} 分鐘）`:''}</div>`;
 }
 function etaAlertBtnHtml(f,seq){
+  if(f.co==='gmb')return''; // Worker 未支援小巴推送提醒，唔顯示掣免誤會
   const key=favKey(f),a=etaAlertActive(key);
   const arg=JSON.stringify(f).replace(/"/g,'&quot;');
   return `<button class="expandbtn etaalertbtn${a?' on':''}" data-etaalertkey="${esc(key)}"${seq?` data-etaalertseq="${seq}"`:''} title="巴士到站前推送提醒（一次過）" onclick="event.stopPropagation();openEtaAlert(${arg})">${a?`⏰ 已設定（提前 ${a.leadMin} 分鐘）`:'⏰ 到站前提醒'}</button>`;
@@ -404,21 +405,23 @@ window.addEventListener('online',()=>{staleData=false;updateOfflineBar();setTab(
 async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);
   if(r.headers.get('x-hkbus-offline')){staleData=true;
     const t=+r.headers.get('x-hkbus-cached-at');if(t)lastDataAt=t;updateOfflineBar()}
-  else if(/etabus|rt\.data\.gov\.hk/.test(u)){staleData=false;lastDataAt=Date.now();
+  else if(/etabus|rt\.data\.gov\.hk|etagmb/.test(u)){staleData=false;lastDataAt=Date.now();
     store.set('hkbus-last-update',lastDataAt);updateOfflineBar()}
   return r.json()}
 async function loadRoutes(){
-  const [kmb,ctb,nlb]=await Promise.allSettled([
+  const [kmb,ctb,nlb,gmb]=await Promise.allSettled([
     j('https://data.etabus.gov.hk/v1/transport/kmb/route/'),
     j('https://rt.data.gov.hk/v2/transport/citybus/route/CTB'),
-    j('https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list')]);
+    j('https://rt.data.gov.hk/v2/transport/nlb/route.php?action=list'),
+    j('gmb-routes.json')]); // 專線小巴路線索引（route_id/地區/總站），由運輸署 GMB API 預先抽出
   routes=[];
   if(kmb.status==='fulfilled')for(const r of kmb.value.data)routes.push({co:'kmb',coName:'九巴/龍運',route:r.route,bound:r.bound,service:r.service_type,orig:r.orig_tc,dest:r.dest_tc});
   if(ctb.status==='fulfilled')for(const r of ctb.value.data)routes.push({co:'ctb',coName:'城巴',route:r.route,orig:r.orig_tc,dest:r.dest_tc});
   if(nlb.status==='fulfilled')for(const r of nlb.value.routes){const p=r.routeName_c.split(' > ');routes.push({co:'nlb',coName:'嶼巴',route:r.routeNo,nlbId:r.routeId,orig:p[0],dest:p[1]||''});}
+  if(gmb.status==='fulfilled')for(const r of gmb.value)routes.push({co:'gmb',coName:'專線小巴',route:r[2],gmbId:r[0],region:r[1],orig:r[3],dest:r[4],singleDir:r[5]===1,special:!!r[6],specialDesc:r[6]||null});
 }
 async function loadFares(){if(!fares)fares=await j('fares.json');return fares}
-const isBusStop=s=>/^[0-9A-F]{16}$/i.test(s[0])||/^\d{6}$/.test(s[0])||/^\d{1,3}$/.test(s[0]);
+const isBusStop=s=>/^[0-9A-F]{16}$/i.test(s[0])||/^\d{6}$/.test(s[0])||/^\d{1,3}$/.test(s[0])||/^20\d{6}$/.test(s[0]);
 async function loadStops(){if(!stopsIdx)stopsIdx=await j('stops.json');return stopsIdx}
 function fareAt(co,route,bound,service,seq){
   if(!fares)return null;const e=fares[`${co}|${route}|${bound}|${service}`]||fares[`${co}|${route}|${bound}|1`];
@@ -429,10 +432,11 @@ function fareAt(co,route,bound,service,seq){
 }
 function etaText(iso){if(!iso)return'—';const m=Math.round((new Date(iso)-Date.now())/60000);return m<=0?'即將到站':m+' 分鐘'}
 // 聯營路線：同路線號、唔同公司、兩端總站相符（名稱寫法略有不同，用相似比對）
-const CO_SHORT={kmb:'九巴',lwb:'龍運',ctb:'城巴',nlb:'嶼巴'};
+const CO_SHORT={kmb:'九巴',lwb:'龍運',ctb:'城巴',nlb:'嶼巴',gmb:'專線小巴'};
+const GMB_REGION={HKI:'港島',KLN:'九龍',NT:'新界'};
 function isLwbRoute(route){return /^(A|E|NA|R|S)\d/.test(route||'')||['X1','X33','X36','X40','X43','X47'].includes(route)}
 function displayCo(r){return r&&r.co==='kmb'&&isLwbRoute(r.route)?'lwb':(r&&r.co)||''}
-function badgeCos(r){const cos=[displayCo(r)];const ps=r&&r.jointPartner?[r.jointPartner]:jointPartners(r||{});for(const p of ps){const c=displayCo(p);if(c&&!cos.includes(c))cos.push(c)}const order={kmb:0,lwb:0,ctb:1,nlb:2};return cos.filter(Boolean).sort((a,b)=>(order[a]??9)-(order[b]??9))}
+function badgeCos(r){const cos=[displayCo(r)];const ps=r&&r.jointPartner?[r.jointPartner]:jointPartners(r||{});for(const p of ps){const c=displayCo(p);if(c&&!cos.includes(c))cos.push(c)}const order={kmb:0,lwb:0,ctb:1,nlb:2,gmb:3};return cos.filter(Boolean).sort((a,b)=>(order[a]??9)-(order[b]??9))}
 function badgeClass(r){const cos=badgeCos(r);return 'routebadge '+(cos.length>1?'co-joint-'+cos.join('-'):'co-'+(cos[0]||'kmb'))}
 function termCore(x){return String(x||'').split('／')[0].replace(/[\s()（）]/g,'').replace(/(巴士總站|總站|轉車站|轉乘站|循環線|渡輪|碼頭|邨|站|巴士)/g,'')}
 function termSim(a,b){const x=termCore(a),y=termCore(b);if(!x||!y)return false;if(x===y)return true;
@@ -575,7 +579,7 @@ window.addEventListener('resize',()=>{if(!swipeStart)setTrack(trackX(TAB_ORDER.i
 function dedupeRoutes(list){
   const byKey=new Map();
   for(const r of list){
-    const key=[r.co,r.route,r.bound||'',r.orig||'',r.dest||'',r.nlbId||''].join('|');
+    const key=[r.co,r.route,r.bound||'',r.orig||'',r.dest||'',r.nlbId||'',r.gmbId||''].join('|');
     const prev=byKey.get(key);
     if(!prev||(String(prev.service)!=='1'&&String(r.service)==='1'))byKey.set(key,r);
   }
@@ -583,9 +587,9 @@ function dedupeRoutes(list){
   const normal=new Set(list.filter(r=>String(r.service)==='1').map(r=>[r.co,r.route,r.bound||''].join('|')));
   const vals=[...byKey.values()];
   const merged=vals.filter(r=>!(r.co==='ctb'&&vals.some(x=>x.co==='kmb'&&x.route===r.route&&String(x.service||1)==='1'&&jointPartners(x).some(p=>p.co==='ctb'))));
-  return merged.map(r=>({...r,special:!!(r.service&&String(r.service)!=='1'&&normal.has([r.co,r.route,r.bound||''].join('|')))}));
+  return merged.map(r=>({...r,special:!!r.special||!!(r.service&&String(r.service)!=='1'&&normal.has([r.co,r.route,r.bound||''].join('|')))}));
 }
-function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><span class="${badgeClass(r)}">${esc(r.route)}</span><span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}<div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
+function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><span class="${badgeClass(r)}">${esc(r.route)}</span><span class="co">${esc(coLabel(r))}</span>${r.special?` <span class="co">${esc(r.specialDesc||'特別班次')}</span>`:''}${r.co==='gmb'?` <span class="co">${GMB_REGION[r.region]||''}</span>`:''}<div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
 const favExpanded=new Set();
 const stopExpanded=new Set();
 window.toggleStopExpand=function(btn){
@@ -645,7 +649,7 @@ function viewFav(){
         <div class="favmid">${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-        ${(()=>{const n=getNotify()[favKey(f)],ea=etaAlertActive(favKey(f));return (n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:'')+(ea?`<div class="schedline">⏰ 到站前提醒：提前 ${ea.leadMin} 分鐘</div>`:'')})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button>${etaAlertBtnHtml(f)}<button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
+        ${(()=>{const n=getNotify()[favKey(f)],ea=etaAlertActive(favKey(f));return (n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:'')+(ea?`<div class="schedline">⏰ 到站前提醒：提前 ${ea.leadMin} 分鐘</div>`:'')})()}<div class="notify" onclick="event.stopPropagation()">${f.co==='gmb'?'':'<button onclick="openNotify(this)">🔔 預約通知</button>'}${etaAlertBtnHtml(f)}<button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
@@ -757,7 +761,7 @@ function endFavDrag(commit){
 
 window.openFavStop=function(el){
   const f=favFromEl(el);if(!f)return;
-  openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.bound||f.dir,special:f.special,service:f.service,nlbId:f.nlbId,orig:f.orig,dest:f.dest},f.dir,f.seq);
+  openRoute({co:f.co,coName:f.coName,route:f.route,bound:f.bound||f.dir,special:f.special,specialDesc:f.specialDesc,service:f.service,nlbId:f.nlbId,gmbId:f.gmbId,region:f.region,singleDir:f.singleDir,orig:f.orig,dest:f.dest},f.dir,f.seq);
 };
 function viewRoute(){
   const el=pageEl('route');app=el;
@@ -774,7 +778,7 @@ function viewRoute(){
   el.innerHTML=`<div class="searchtop"><div class="searchhead"><h2>搜尋路線</h2><input id="q" placeholder="輸入路線號，例如 5C" autocomplete="off" readonly inputmode="none"></div>${recentHtml}</div><div id="res" class="mut searchres"></div><div class="kbdock">${kbHtml}</div>`;
   const q=el.querySelector('#q');
   q.oninput=()=>{const v=q.value.trim().toUpperCase();updateKb(v);const res=el.querySelector('#res');if(!res)return;if(!v){res.innerHTML='';return}
-    const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).slice(0,40);
+    const rs=dedupeRoutes(routes.filter(r=>r.route.toUpperCase().startsWith(v))).sort((a,b)=>(a.route.toUpperCase()!==v)-(b.route.toUpperCase()!==v)||(!!a.special)-(!!b.special)||a.route.length-b.route.length).slice(0,40);
     res.innerHTML=rs.length?rs.map(routeBtn).join(''):'找不到路線';res.scrollTop=0;};
   updateKb('');
 }
@@ -792,6 +796,13 @@ async function routeStops(r,dir){
     const d=dir==='I'?'inbound':'outbound';
     const [rs,idx]=await Promise.all([j(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${r.route}/${d}`),loadStops()]);const map=new Map(idx.map(s=>[s[0],s]));
     return rs.data.map(s=>{const st=map.get(s.stop);return{seq:+s.seq,id:s.stop,name:st?st[1]:s.stop,lat:st&&st[2],lon:st&&st[3]}});
+  }
+  if(r.co==='gmb'){
+    const seq=dir==='I'?2:1;
+    const [rs,idx]=await Promise.all([j(`https://data.etagmb.gov.hk/route-stop/${r.gmbId}/${seq}`),loadStops()]);
+    const map=new Map(idx.map(s=>[String(s[0]),s]));
+    return (rs.data.route_stops||[]).map(s=>{const st=map.get(String(s.stop_id));
+      return{seq:s.stop_seq,id:String(s.stop_id),name:(s.name_tc||'').trim(),lat:st&&st[2],lon:st&&st[3]}});
   }
   const rs=await j(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=list&routeId=${r.nlbId}`);
   return rs.stops.map((s,i)=>({seq:i+1,id:s.stopId,name:s.stopName_c,lat:+s.latitude,lon:+s.longitude,fare:s.fare,fareHoliday:s.fareHoliday}));
@@ -814,6 +825,8 @@ async function stopEta(r,stop,dir){
       return d.data.filter(e=>e.dir===dir).map(e=>({t:e.eta,rmk:e.rmk_tc||''}))}
     if(r.co==='ctb'){const d=await j(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stop.id}/${r.route}`);
       return d.data.filter(e=>e.dir===dir).map(e=>({t:e.eta,rmk:e.rmk_tc||''}))}
+    if(r.co==='gmb'){const d=await j(`https://data.etagmb.gov.hk/eta/route-stop/${r.gmbId}/${dir==='I'?2:1}/${stop.seq}`);
+      return ((d.data&&d.data.eta)||[]).map(e=>({t:e.timestamp,rmk:e.remarks_tc||''}))}
     if(r.co==='nlb'){const d=await j(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${r.nlbId}&stopId=${stop.id}&language=zh`);
       return (d.estimatedArrivals||[]).map(e=>({t:e.estimatedArrivalTime,rmk:''}))}
   }catch(e){}
@@ -824,7 +837,7 @@ async function stopEtaItems(r,stop,dir){
 }
 // 收藏 ETA：聯營路線合併另一間公司班次
 async function favEtaItems(f){
-  const items=await stopEtaItems({co:f.co,route:f.route,service:f.service,nlbId:f.nlbId},{id:f.stopId,seq:f.seq},f.dir);
+  const items=await stopEtaItems({co:f.co,route:f.route,service:f.service,nlbId:f.nlbId,gmbId:f.gmbId},{id:f.stopId,seq:f.seq},f.dir);
   const destTerm=f.dir===(f.bound||'O')?f.dest:f.orig;
   let partner=f.jointPartner||null;
   if(!partner){
@@ -1445,10 +1458,10 @@ window.openRoute=async function(r,dir,highlightSeq){
   const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
   const from=dir===baseDir?r.orig:r.dest,to=dir===baseDir?r.dest:r.orig;
   ownerEl.innerHTML=`<div class="routehead"><button class="ghost backbtn" onclick="goBack('${owner}')">‹ 返回</button>
-    <h2><span class="${badgeClass(r)}">${esc(r.route)}</span> <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2>
-    ${r.co!=='nlb'?`<div class="dirbtns"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button><button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
-    ${r.co==='nlb'?`<div class="mut" style="flex:1 1 100%">${esc(from)+' → '+esc(to)}</div>`:''}</div>
-    ${mapHtml(true)}<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div><div id="stops">載入車站中…</div>`;
+    <h2><span class="${badgeClass(r)}">${esc(r.route)}</span> <span class="co">${esc(coLabel(r))}</span>${r.special?` <span class="co">${esc(r.specialDesc||'特別班次')}</span>`:''}${r.co==='gmb'?` <span class="co">${GMB_REGION[r.region]||''}</span>`:''}</h2>
+    ${r.co!=='nlb'&&!r.singleDir?`<div class="dirbtns"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button><button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
+    ${(r.co==='nlb'||r.singleDir)?`<div class="mut" style="flex:1 1 100%">${esc(from)+' → '+esc(to)}</div>`:''}</div>
+    ${mapHtml(true)}${r.co==='gmb'?'<div class="mut">專線小巴 · 運輸署實時到站，虛線為站與站直線，僅供參考</div>':'<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div>'}<div id="stops">載入車站中…</div>`;
   syncRouteHead(ownerEl);
   Object.assign(pageState[owner],{init:true,kind:'detail',refresh:null,mapRedraw:null,geo:true});
   curStops=[];
@@ -1472,7 +1485,7 @@ window.openRoute=async function(r,dir,highlightSeq){
   // 聯營夥伴：對齊車站（最近距離），背景做，唔阻塞列表
   let pMatch=new Map();
   const favFor=s=>{const pm=pMatch.get(s.seq);
-    return {co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,service:r.service||1,nlbId:r.nlbId,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon,
+    return {co:r.co,coName:r.coName,route:r.route,dir,bound:r.bound,special:r.special,specialDesc:r.specialDesc,service:r.service||1,nlbId:r.nlbId,gmbId:r.gmbId,region:r.region,singleDir:r.singleDir,orig:r.orig,dest:r.dest,stopId:s.id,seq:s.seq,stopName:s.name,lat:s.lat,lon:s.lon,
       jointPartner:partner&&pm?{co:partner.co,route:partner.route,service:partner.service||1,dir:pDir,stopId:pm.id,seq:pm.seq}:null}};
   const fareFor=s=>s.fare?(s.fareHoliday&&s.fareHoliday!==s.fare?`平日 $${s.fare} · 假日 $${s.fareHoliday}`:`$${s.fare}`)
     :fareAt(r.co,r.route,dir,r.service||1,s.seq);
@@ -1570,15 +1583,20 @@ async function stopRoutes(s){
   try{
     if(/^[0-9A-F]{16}$/i.test(id)){const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${id}`);
       rows=d.data.map(e=>({route:e.route,dir:e.dir,seq:e.seq,co:'kmb',dest:e.dest_tc}));}
+    else if(/^20\d{6}$/.test(id)){const d=await j(`https://data.etagmb.gov.hk/eta/stop/${id}`);
+      rows=(d.data||[]).map(e=>{const entry=routes.find(x=>x.co==='gmb'&&x.gmbId===e.route_id);
+        return entry?{route:entry.route,dir:e.route_seq===2?'I':'O',seq:e.stop_seq,co:'gmb',gmbId:e.route_id,dest:e.route_seq===2?entry.orig:entry.dest}:null}).filter(Boolean);}
     else{const d=await j(`https://rt.data.gov.hk/v1/transport/batch/stop-eta/CTB/${id}?lang=zh-hant`);
       rows=(d.data||[]).map(e=>({route:e.route,dir:e.dir,seq:e.seq,co:'ctb',dest:e.dest||''}));}
   }catch(e){}
   const seen=new Map();
-  for(const r of rows){const k=r.co+'|'+r.route;if(!seen.has(k))seen.set(k,r)}
+  for(const r of rows){const k=r.co+'|'+r.route+'|'+(r.gmbId||'');if(!seen.has(k))seen.set(k,r)}
   return [...seen.values()].sort((a,b)=>a.route.localeCompare(b.route,'en',{numeric:true}));
 }
-window.openNearRoute=function(co,route,dir,seq){
-  const r=routes.find(x=>x.co===co&&x.route===route&&(x.bound||'O')===dir&&String(x.service||1)==='1')
+window.openNearRoute=function(co,route,dir,seq,gmbId){
+  const r=(gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===gmbId):null)
+    ||routes.find(x=>x.co===co&&x.route===route&&(x.bound||'O')===dir&&String(x.service||1)==='1'&&!x.special)
+    ||routes.find(x=>x.co===co&&x.route===route&&!x.special)
     ||routes.find(x=>x.co===co&&x.route===route);
   if(r)openRoute(r,dir,seq);
 };
@@ -1588,12 +1606,12 @@ async function fillNearRoutes(near){
       const el=document.getElementById('nr-'+(i+j));if(!el)return;
       const all=(await Promise.all(g.members.map(m=>stopRoutes(m)))).flat();
       const seenR=new Map();for(const r of all){
-        const entry=routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
+        const entry=r.gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===r.gmbId):routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
         const k=(entry&&jointPartners(entry).length)?'joint|'+r.route:r.co+'|'+r.route;
         if(!seenR.has(k))seenR.set(k,r)}
       const rs=[...seenR.values()].sort((a,b)=>a.route.localeCompare(b.route,'en',{numeric:true}));
       if(!document.body.contains(el))return;
-      el.innerHTML=rs.length?rs.map(r=>{const entry=routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');return `<button class="rchip ${badgeClass(entry||r)}" title="往 ${esc(r.dest)}" onclick="event.stopPropagation();openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">${esc(r.route)}</button>`}).join(''):'<span class="mut">暫無巴士路線資料</span>';
+      el.innerHTML=rs.length?rs.map(r=>{const entry=r.gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===r.gmbId):routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');return `<button class="rchip ${badgeClass(entry||r)}" title="往 ${esc(r.dest)}" onclick="event.stopPropagation();openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0},${r.gmbId||'null'})">${esc(r.route)}</button>`}).join(''):'<span class="mut">暫無路線資料</span>';
     }));
   }
 }
@@ -1644,6 +1662,12 @@ window.openStop=async function(s){
       if(isKmb){const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${id}`);
         const seen=new Map();for(const e of d.data){const k=e.route+e.dir;if(!seen.has(k))seen.set(k,[]);seen.get(k).push(e)}
         rows=[...seen.values()].map(list=>({route:list[0].route,dir:list[0].dir,seq:list[0].seq,co:'kmb',coName:'九巴/龍運',dest:list[0].dest_tc,stopId:id,etas:list.map(e=>({t:e.eta,rmk:e.rmk_tc||''}))}));}
+      else if(/^20\d{6}$/.test(id)){const d=await j(`https://data.etagmb.gov.hk/eta/stop/${id}`).catch(()=>null);
+        rows=((d&&d.data)||[]).map(e=>{const entry=routes.find(x=>x.co==='gmb'&&x.gmbId===e.route_id);if(!entry)return null;
+          const dir=e.route_seq===2?'I':'O';
+          return{route:entry.route,dir,seq:e.stop_seq,co:'gmb',coName:'專線小巴',gmbId:e.route_id,region:entry.region,singleDir:entry.singleDir,
+            orig:entry.orig,dest:dir==='I'?entry.orig:entry.dest,stopId:id,
+            etas:(e.eta||[]).map(x=>({t:x.timestamp,rmk:x.remarks_tc||''}))}}).filter(Boolean);}
       else{const d=await j(`https://rt.data.gov.hk/v1/transport/batch/stop-eta/CTB/${id}?lang=zh-hant`).catch(()=>null);
         const data=(d&&d.data)||[];const seen=new Map();
         for(const e of data){const k=e.route+e.dir;if(!seen.has(k))seen.set(k,[]);seen.get(k).push(e)}
@@ -1657,8 +1681,8 @@ window.openStop=async function(s){
     for(const r of all){
       r.items=(r.etas||[]).filter(x=>x&&x.t).map(x=>({t:x.t,rmk:x.rmk||'',co:r.co}));
       let prev=null;
-      for(const v of seen.values()){if(v.route===r.route&&termSim(v.dest,r.dest)){prev=v;break}}
-      if(!prev)seen.set(r.co+'|'+r.route+'|'+r.dir+'|'+r.dest,r);
+      for(const v of seen.values()){if(v.route===r.route&&termSim(v.dest,r.dest)&&((v.co!=='gmb'&&r.co!=='gmb')||(v.co==='gmb'&&r.co==='gmb'&&v.gmbId===r.gmbId))){prev=v;break}}
+      if(!prev)seen.set(r.co+'|'+r.route+'|'+r.dir+'|'+r.dest+'|'+(r.gmbId||''),r);
       else{
         if(prev.co!==r.co&&!prev.jointPartner)
           prev.jointPartner={co:r.co,route:r.route,service:1,dir:r.dir,stopId:r.stopId,seq:r.seq};
@@ -1678,15 +1702,15 @@ window.openStop=async function(s){
     if(!board||pageState[owner].token!==token||pageState[owner].kind!=='board')return;
     board.innerHTML=rows.length?rows.map(r=>{
       const member=members.find(x=>x[0]===r.stopId)||members[0];
-      const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,orig:'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,lat:member?member[2]:null,lon:member?member[3]:null,jointPartner:r.jointPartner||null};
+      const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,gmbId:r.gmbId,region:r.region,singleDir:r.singleDir,orig:r.orig||'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,lat:member?member[2]:null,lon:member?member[3]:null,jointPartner:r.jointPartner||null};
       if(r.dir==='I')fav.orig=r.dest;
-      const entry=routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
+      const entry=r.gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===r.gmbId):routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
       const boardKey='board|'+favKey(fav),expanded=stopExpanded.has(boardKey);
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
       <div style="flex:1;min-width:0">往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div>${etaAlertLineHtml(fav)}</div><div class="eta">${etaHtml(r.items)}</div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button>${etaAlertBtnHtml(fav)}${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
+      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0},${r.gmbId||'null'})">查看路線 ›</button>${etaAlertBtnHtml(fav)}${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
   pageState[owner].refresh=render;
