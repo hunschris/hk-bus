@@ -73,6 +73,22 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .routehead h2{flex:none;margin:0;font-size:22px;line-height:1.2}
 .dirbtns{margin-left:auto;display:flex;gap:6px;flex:1 1 170px;min-width:150px;justify-content:flex-end;flex-wrap:wrap}
 .dirbtns button{flex:1 1 auto;min-width:0;max-width:100%;padding:7px 9px;font-size:13px;line-height:1.3;white-space:normal;word-break:break-word;text-align:center}
+.alightbtn{margin-top:5px;background:var(--chip2);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:13px}
+.alightbtn.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
+#alightBar{flex:none;display:none;margin:0 14px 8px;padding:10px 12px;border-radius:14px;background:#123a5c;border:1px solid #2b6ea8}
+#alightBar.show{display:flex;gap:10px;align-items:center}
+#alightBar.warn{background:#5c3a12;border-color:#a8742b}
+#alightBar.urgent{background:#6e1f1f;border-color:#ff5252;animation:alightPulse 1s ease-in-out infinite}
+@keyframes alightPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,82,82,0)}50%{box-shadow:0 0 0 5px rgba(255,82,82,.35)}}
+#alightBar .ab-main{flex:1;min-width:0}
+#alightBar .ab-title{font-weight:700;word-break:break-word}
+#alightBar .ab-sub{color:var(--dest);font-size:13px;margin-top:2px}
+#alightBar>button{flex:none;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);padding:8px 16px}
+.alight-alert-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:2100;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.alight-alert{background:#6e1f1f;border:2px solid #ff5252;border-radius:20px;padding:24px 20px;width:100%;max-width:420px;text-align:center}
+.alight-alert h3{margin:0 0 8px;font-size:26px}
+.alight-alert .ab-body{font-size:17px;line-height:1.5;margin-bottom:18px}
+.alight-alert button{width:100%;padding:14px 0;font-size:17px;font-weight:700;background:#fff;color:#6e1f1f}
 /* 路線搜尋：鍵盤固定底部（貼 tab bar 上面，好似系統鍵盤），結果喺上面捲 */
 .page.searchpage{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 .searchtop{flex:none}
@@ -87,10 +103,12 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 <body>
 <header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div></header>
 <div id="offlineBar"></div><div id="pager"><div id="track" style="transform:translateX(-200%)"><main class="page" data-page="fav"></main><main class="page" data-page="route"></main><main class="page" data-page="near">載入路線中…</main></div></div>
+<div id="alightBar"></div>
 <nav>
 <button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
 </nav>
 <div id="notifyModal" hidden></div>
+<div id="alightAlert" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=s=>document.querySelector(s);let app=document.querySelector('[data-page=near]');const pageEl=t=>document.querySelector(`[data-page=${t}]`);
@@ -400,7 +418,7 @@ function swipeDx(s,t){
 document.addEventListener('touchstart',e=>{
   swipeStart=null;
   if(e.touches.length!==1||favDrag)return;
-  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,.kbdock,input,textarea,select'))return;
+  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,.kbdock,#alightBar,#alightAlert,.alightbtn,input,textarea,select'))return;
   const t=e.touches[0];
   swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false,lastX:t.clientX,lastTime:Date.now(),vel:0};
 },{passive:true});
@@ -887,12 +905,13 @@ function drawUserLocation(){
   else userMarker=L.marker(ll,{icon:userLocIcon(),interactive:false,keyboard:false,zIndexOffset:1000}).addTo(mapLayer||map);
   applyUserHeading();
 }
-let lastGeoDraw=0;
+let lastGeoDraw=0,lastPosStore=0;
 function onGeoPos(pos){
   const lat=pos.coords.latitude,lon=pos.coords.longitude;
   const moved=!userPos||Math.abs(lat-userPos.lat)>0.00005||Math.abs(lon-userPos.lon)>0.00005;
   userPos={lat,lon,acc:pos.coords.accuracy||0};
-  store.set('hkbus-last-pos',userPos);
+  if(Date.now()-lastPosStore>10000){lastPosStore=Date.now();store.set('hkbus-last-pos',userPos)}
+  checkAlight();
   if(!compassSeen&&typeof pos.coords.heading==='number'&&isFinite(pos.coords.heading)&&(pos.coords.speed===null||pos.coords.speed===undefined||pos.coords.speed>1))setUserHeading(pos.coords.heading,true);
   const now=Date.now();
   if(moved||now-lastGeoDraw>5000){lastGeoDraw=now;drawUserLocation()}
@@ -931,6 +950,241 @@ window.toggleMapFixed=function(){const f=!mapFixed();store.set('hkbus-map-fixed'
   document.querySelectorAll('.mapwrap').forEach(w=>w.classList.toggle('free',!f));
   document.querySelectorAll('.maptoggle').forEach(b=>b.textContent=f?'📌 固定於上方':'↕ 隨畫面滑動');
   if(map)setTimeout(()=>map.invalidateSize(),50)};
+// === 落車提醒 start ===
+// 逐站列表揀定落車站，GPS 高精度追蹤：500 米預警、200 米強提醒、
+// 120 米內當到站自動停；震機（支援嘅裝置）+ 通知 + 響聲 + 畫面提示。
+// iOS 主畫面 web app 切去背景/鎖屏會暫停 GPS，所以提醒期間用 Wake Lock
+// 保持螢幕開住，並喺設定彈窗同狀態條講明要保持 app 開住、唔好鎖屏。
+let alight=null,alightWatchId=null,alightWakeLock=null,alightAudio=null,alightPending=null;
+const ALIGHT_WARN_M=500,ALIGHT_URGENT_M=200,ALIGHT_ARRIVE_M=120,ALIGHT_MAX_MS=3*3600*1000;
+function alightKeyOf(a){return a?[a.co,a.route,a.dir,a.seq].join('|'):''}
+function haversineM(lat1,lon1,lat2,lon2){
+  const R=6371000,dLa=(lat2-lat1)*Math.PI/180,dLo=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function fmtDist(m){
+  if(m===null||m===undefined||!isFinite(m))return'—';
+  return m>=1000?(m/1000).toFixed(1)+' 公里':Math.max(0,Math.round(m/10)*10)+' 米';
+}
+function alightBtnHtml(r,dir,s){
+  if(!s.lat||!s.lon)return'';
+  const key=[r.co,r.route,dir,s.seq].join('|');
+  const on=alight&&alightKeyOf(alight)===key;
+  return `<button class="alightbtn${on?' on':''}" data-alightkey="${esc(key)}" title="到呢站之前提醒我落車" onclick="event.stopPropagation();openAlight(${s.seq})">${on?'🔔 已設定落車提醒':'🔔 落車提醒'}</button>`;
+}
+function refreshAlightButtons(){
+  document.querySelectorAll('[data-alightkey]').forEach(b=>{
+    const on=!!alight&&b.dataset.alightkey===alightKeyOf(alight);
+    b.classList.toggle('on',on);
+    b.textContent=on?'🔔 已設定落車提醒':'🔔 落車提醒';
+  });
+}
+function alightStopsLeft(){
+  if(!alight||!userPos||!Array.isArray(alight.stops))return null;
+  let best=null,bd=Infinity;
+  for(const s of alight.stops){
+    if(s.seq>alight.seq||!s.lat||!s.lon)continue;
+    const d=haversineM(userPos.lat,userPos.lon,s.lat,s.lon);
+    if(d<bd){bd=d;best=s}
+  }
+  return best?Math.max(0,alight.seq-best.seq):null;
+}
+function alightBarSub(){
+  if(!alight)return'';
+  if(alight.lastDist===null||alight.lastDist===undefined)return'定位中… · 請保持 app 開住，唔好鎖屏';
+  const left=alightStopsLeft();
+  const leftTxt=left===null||(left===0&&alight.lastDist>600)?'':(left===0?' · 下一站就係落車站':' · 仲有約 '+left+' 站');
+  return '距離約 '+fmtDist(alight.lastDist)+leftTxt+' · 請保持 app 開住，唔好鎖屏';
+}
+function renderAlightBar(){
+  const bar=$('#alightBar');if(!bar)return;
+  if(!alight){bar.className='';bar.innerHTML='';bar.dataset.key='';return}
+  const level=alight.lastDist!==null&&alight.lastDist!==undefined&&alight.lastDist<=ALIGHT_URGENT_M?'urgent'
+    :(alight.lastDist!==null&&alight.lastDist!==undefined&&alight.lastDist<=ALIGHT_WARN_M?'warn':'');
+  const key=alightKeyOf(alight)+'|'+level;
+  if(bar.dataset.key===key){ // 只更新距離文字，唔重建 DOM，免得干擾撳取消掣
+    const sub=bar.querySelector('.ab-sub');if(sub)sub.textContent=alightBarSub();
+    return;
+  }
+  bar.dataset.key=key;
+  bar.className='show'+(level?' '+level:'');
+  bar.innerHTML=`<div class="ab-main"><div class="ab-title">🔔 落車提醒：${esc(alight.route)} ${esc(alight.name)}</div><div class="ab-sub">${esc(alightBarSub())}</div></div><button onclick="cancelAlight()">取消</button>`;
+}
+window.openAlight=function(seq){
+  if(!cur||!curStops||!curStops.length)return;
+  const s=curStops.find(x=>x.seq===seq);if(!s)return;
+  if(!s.lat||!s.lon){alert('呢站冇座標資料，設定唔到落車提醒');return}
+  const r=cur.r,dir=cur.dir;
+  alightPending={co:r.co,route:r.route,dir,seq:s.seq,stopId:s.id,name:s.name,lat:s.lat,lon:s.lon,
+    dest:dir===(r.bound||'O')?r.dest:r.orig,
+    stops:curStops.filter(x=>x.lat&&x.lon).map(x=>({seq:x.seq,name:x.name,lat:x.lat,lon:x.lon}))};
+  const same=alight&&alightKeyOf(alight)===alightKeyOf(alightPending);
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeAlightModal()"><div class="modal">
+    <h3>🔔 落車提醒</h3>
+    <div class="mut">${esc(r.route)} · 第 ${s.seq} 站 ${esc(s.name)}${alightPending.dest?' · 往 '+esc(alightPending.dest):''}</div>
+    ${same?'<div>已經設定咗呢站做落車提醒。</div>':`<div style="line-height:1.6">
+      距離落車站約 <b>500 米</b>會預警，約 <b>200 米</b>會強提醒（通知＋響聲＋畫面提示${navigator.vibrate?'＋震機':'；iPhone 冇震機功能，會用通知＋響聲＋畫面提示'}），到站後自動停。
+      ${alight?'<br>而家已經有另一個落車提醒（'+esc(alight.route)+' '+esc(alight.name)+'），開始新嘅會取代佢。':''}
+      <br><b>⚠️ 要保持 app 開住、唔好鎖屏</b>：iOS 主畫面 web app 切去背景或鎖屏會暫停 GPS，提醒會停。開始後會盡量保持螢幕喚醒，會用多啲電。</div>`}
+    <div class="actions">
+      ${same?'<button class="danger" onclick="closeAlightModal();cancelAlight()">取消提醒</button>':''}
+      <button class="ghost" onclick="closeAlightModal()">${same?'關閉':'取消'}</button>
+      ${same?'':'<button onclick="confirmAlight()">開始提醒</button>'}
+    </div></div></div>`;
+};
+window.closeAlightModal=function(){alightPending=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.confirmAlight=async function(){
+  if(!alightPending)return;
+  if(!navigator.geolocation){alert('呢部裝置唔支援定位，設定唔到落車提醒');closeAlightModal();return}
+  alight={...alightPending,startedAt:Date.now(),warned500:false,warned200:false,lastDist:null,minDist:null,lastSave:0};
+  closeAlightModal();
+  store.set('hkbus-alight',alight);
+  initAlightAudio(); // 用戶手勢入面開聲，之後先響到
+  if('Notification' in window&&Notification.permission==='default'){
+    try{await Notification.requestPermission()}catch(e){}
+  }
+  if('Notification' in window&&Notification.permission!=='granted')
+    alert('通知未批准，落車提醒只會用畫面提示同響聲。想收通知可以去設定允許通知。');
+  renderAlightBar();refreshAlightButtons();
+  startAlightWatch();requestAlightWakeLock();
+  if(userPos)checkAlight();
+};
+window.cancelAlight=function(){
+  stopAlightWatch();releaseAlightWakeLock();
+  alight=null;
+  try{localStorage.removeItem('hkbus-alight')}catch(e){}
+  renderAlightBar();refreshAlightButtons();
+};
+function startAlightWatch(){
+  if(!navigator.geolocation)return;
+  stopAlightWatch();
+  alightWatchId=navigator.geolocation.watchPosition(
+    pos=>onGeoPos(pos),
+    err=>{
+      if(err&&err.code===1){alert('定位被拒絕，落車提醒已取消。請喺設定允許定位再試。');cancelAlight()}
+    },
+    {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+function stopAlightWatch(){
+  if(alightWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(alightWatchId);
+  alightWatchId=null;
+}
+async function requestAlightWakeLock(){
+  try{
+    if(navigator.wakeLock&&!alightWakeLock){
+      alightWakeLock=await navigator.wakeLock.request('screen');
+      alightWakeLock.addEventListener('release',()=>{alightWakeLock=null});
+    }
+  }catch(e){}
+}
+function releaseAlightWakeLock(){
+  if(alightWakeLock){try{alightWakeLock.release()}catch(e){}alightWakeLock=null}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(alight&&document.visibilityState==='visible'){requestAlightWakeLock();checkAlight()}
+});
+function initAlightAudio(){
+  try{
+    if(!alightAudio&&(window.AudioContext||window.webkitAudioContext))
+      alightAudio=new (window.AudioContext||window.webkitAudioContext)();
+    if(alightAudio&&alightAudio.state==='suspended')alightAudio.resume();
+  }catch(e){}
+}
+function beepAlight(n){
+  initAlightAudio();
+  if(!alightAudio)return;
+  try{
+    const t0=alightAudio.currentTime;
+    for(let i=0;i<n;i++){
+      const o=alightAudio.createOscillator(),g=alightAudio.createGain();
+      o.type='sine';o.frequency.value=880;
+      const st=t0+i*0.35;
+      g.gain.setValueAtTime(0.0001,st);
+      g.gain.exponentialRampToValueAtTime(0.25,st+0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001,st+0.28);
+      o.connect(g);g.connect(alightAudio.destination);
+      o.start(st);o.stop(st+0.3);
+    }
+  }catch(e){}
+}
+function notifyAlight(title,body){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const opts={body,icon:'icon-192.png',badge:'icon-192.png',tag:'hkbus-alight',renotify:true};
+  if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+    navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,opts))
+      .catch(()=>{try{new Notification(title,opts)}catch(e){}});
+  }else{try{new Notification(title,opts)}catch(e){}}
+}
+function showAlightAlert(title,body){
+  const el=$('#alightAlert');if(!el)return;
+  el.hidden=false;
+  el.innerHTML=`<div class="alight-alert-bg"><div class="alight-alert">
+    <h3>${esc(title)}</h3><div class="ab-body">${esc(body)}</div>
+    <button onclick="closeAlightAlert()">知道</button></div></div>`;
+}
+window.closeAlightAlert=function(){const el=$('#alightAlert');el.hidden=true;el.innerHTML=''};
+function fireAlightAlert(level){
+  if(!alight)return;
+  const distTxt=fmtDist(alight.lastDist);
+  if(level==='warn'){
+    if(navigator.vibrate)navigator.vibrate([200,100,200]);
+    beepAlight(2);
+    notifyAlight('🔔 快到落車站','距離 '+alight.name+' 約 '+distTxt+'，準備落車');
+  }else{
+    if(navigator.vibrate)navigator.vibrate([400,150,400,150,600]);
+    beepAlight(4);
+    notifyAlight('🚏 準備落車','距離 '+alight.name+' 約 '+distTxt+'，下一站附近落車');
+    showAlightAlert('🚏 準備落車','距離「'+alight.name+'」約 '+distTxt+'，㩒鐘準備落車喇！');
+  }
+}
+function finishAlight(kind){
+  if(!alight)return;
+  const name=alight.name,route=alight.route;
+  cancelAlight();
+  if(navigator.vibrate)navigator.vibrate(kind==='arrived'?[500,200,500,200,800]:[300,150,300]);
+  beepAlight(kind==='arrived'?5:3);
+  if(kind==='arrived'){
+    notifyAlight('🚏 到站喇',route+' 已到 '+name+'，落車啦');
+    showAlightAlert('🚏 到站喇','「'+name+'」到咗，落車啦！提醒已自動停止。');
+  }else{
+    notifyAlight('⚠️ 可能已過站','似乎已過咗 '+name+'，落車提醒已停止');
+    showAlightAlert('⚠️ 可能已過站','似乎已經過咗「'+name+'」，提醒已自動停止。');
+  }
+}
+function checkAlight(){
+  if(!alight||!userPos)return;
+  if(Date.now()-alight.startedAt>ALIGHT_MAX_MS){cancelAlight();return}
+  const dist=haversineM(userPos.lat,userPos.lon,alight.lat,alight.lon);
+  alight.lastDist=dist;
+  if(alight.minDist===null||dist<alight.minDist)alight.minDist=dist;
+  if(Date.now()-(alight.lastSave||0)>15000){alight.lastSave=Date.now();store.set('hkbus-alight',alight)}
+  if(dist<=ALIGHT_ARRIVE_M){finishAlight('arrived');return}
+  if(dist<=ALIGHT_URGENT_M&&!alight.warned200){
+    alight.warned200=true;alight.warned500=true;store.set('hkbus-alight',alight);
+    fireAlightAlert('urgent');
+  }else if(dist<=ALIGHT_WARN_M&&!alight.warned500){
+    alight.warned500=true;store.set('hkbus-alight',alight);
+    fireAlightAlert('warn');
+  }
+  // 過站：曾經好近（<250 米）而家又遠返好多
+  if(alight.minDist!==null&&alight.minDist<250&&dist>alight.minDist+350&&dist>500){
+    finishAlight('passed');return;
+  }
+  renderAlightBar();
+}
+// 重新開 app 時恢復未完嘅提醒（3 小時內），已觸發嘅預警唔重複
+(function restoreAlight(){
+  const saved=store.get('hkbus-alight',null);
+  if(saved&&saved.lat&&saved.lon&&Date.now()-saved.startedAt<ALIGHT_MAX_MS){
+    alight=saved;
+    renderAlightBar();
+    startAlightWatch();requestAlightWakeLock();
+  }else if(saved){try{localStorage.removeItem('hkbus-alight')}catch(e){}}
+})();
+// === 落車提醒 end ===
+
 // 路線真實形狀（hkbus.app route-waypoints，源自運輸署 CSDI 數據；HK Bus Crawling@2021, https://github.com/hkbus/route-waypoints）
 // shapes.json 係由 data.hkbus.app/routeFareList 抽出嘅對照表：公司|路線|方向(|班次) -> {gtfsId}-{O|I}，
 // 開路線地圖先 lazy load；每條形狀 GeoJSON 再按需由 hkbus.github.io/route-waypoints 拎（gzip 約 7–12KB）。
@@ -1085,7 +1339,7 @@ window.openRoute=async function(r,dir,highlightSeq){
   if(stopsEl)stopsEl.innerHTML=stops.map(s=>{
     const fare=fareFor(s),fav=favFor(s);
     return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
-      <div>${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
+      <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div>${alightBtnHtml(r,dir,s)}</div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
       <button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
