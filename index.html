@@ -75,6 +75,13 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .dirbtns button{flex:1 1 auto;min-width:0;max-width:100%;padding:7px 9px;font-size:13px;line-height:1.3;white-space:normal;word-break:break-word;text-align:center}
 .alightbtn{margin-top:5px;background:var(--chip2);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:13px}
 .alightbtn.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
+/* 逐站/到站牌：星星搬去左邊站數字（到站牌係路線徽章）下面，右邊改下拉 chevron，
+   撳開先見落車提醒（到站牌係查看路線）；展開狀態存 stopExpanded，30 秒刷新保留 */
+.stopitem{border-bottom:1px solid var(--line)}.stopitem .stop{border-bottom:none}.stopitem.expanded .stop{padding-bottom:2px}
+.seqleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.stopitem:not(.boarditem) .seqleft{width:40px}.seqleft .fav{padding:2px 10px;line-height:1.25}
+.stopitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.stopitem.expanded .favtoggle svg{transform:rotate(180deg)}
+.stopexpand{display:none;padding:4px 4px 12px 54px}.stopitem.expanded .stopexpand{display:block}.stopexpand .alightbtn{margin-top:0}
+.boarditem .stopexpand{padding-left:4px}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}
 #alightBar{flex:none;display:none;margin:0 14px 8px;padding:10px 12px;border-radius:14px;background:#123a5c;border:1px solid #2b6ea8}
 #alightBar.show{display:flex;gap:10px;align-items:center}
 #alightBar.warn{background:#5c3a12;border-color:#a8742b}
@@ -471,6 +478,15 @@ function dedupeRoutes(list){
 }
 function routeBtn(r){return `<button class="route" onclick='openRoute(${JSON.stringify(r)})'><span><span class="${badgeClass(r)}">${esc(r.route)}</span><span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}<div class="dest">${esc(r.orig)} → ${esc(r.dest)}</div></span><span>›</span></button>`}
 const favExpanded=new Set();
+const stopExpanded=new Set();
+window.toggleStopExpand=function(btn){
+  const item=btn.closest('.stopitem');if(!item)return;
+  const k=item.dataset.stopkey;
+  const on=!item.classList.contains('expanded');
+  item.classList.toggle('expanded',on);
+  btn.setAttribute('aria-expanded',on?'true':'false');
+  if(on)stopExpanded.add(k);else stopExpanded.delete(k);
+};
 window.toggleFavExpand=function(btn){
   const item=btn.closest('.favitem');if(!item)return;
   const k=item.dataset.key;
@@ -1338,10 +1354,12 @@ window.openRoute=async function(r,dir,highlightSeq){
   const stopsEl=ownerEl.querySelector('#stops');
   if(stopsEl)stopsEl.innerHTML=stops.map(s=>{
     const fare=fareFor(s),fav=favFor(s);
-    return `<div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seq">${s.seq}</div>
-      <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div>${alightBtnHtml(r,dir,s)}</div>
+    const stopKey=[r.co,r.route,dir,s.seq].join('|'),expanded=stopExpanded.has(stopKey),alightBtn=alightBtnHtml(r,dir,s);
+    return `<div class="stopitem${expanded?' expanded':''}" data-stopkey="${esc(stopKey)}"><div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seqleft"><div class="seq">${s.seq}</div><button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>
+      <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
-      <button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>`;
+      <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
   if(highlightSeq&&tab===owner)selectStop(highlightSeq);
   // 車費未到就後補，唔阻塞列表
@@ -1533,9 +1551,11 @@ window.openStop=async function(s){
       if(r.dir==='I')fav.orig=r.dest;
       const entry=routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
-      return `<div class="stop"><div class="${badgeClass(r)}">${esc(r.route)}</div>
+      const boardKey='board|'+favKey(fav),expanded=stopExpanded.has(boardKey);
+      return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
       <div>往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div></div><div class="eta">${etaHtml(r.items)}</div>
-      <button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>`}).join('')
+      <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button></div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
   pageState[owner].refresh=render;
