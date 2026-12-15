@@ -495,8 +495,7 @@ window.toggleFavExpand=function(btn){
   btn.setAttribute('aria-expanded',on?'true':'false');
   if(on)favExpanded.add(k);else favExpanded.delete(k);
 };
-// 「前往」：開地圖 app 步行導航去該站。iOS 用 Apple Maps（daddr 座標＋q 站名標籤＋dirflg=w 步行），
-// Android／其他用 Google Maps（destination 座標＋travelmode=walking）。
+// 「前往」：開 Google Maps 步行導航去該站（iOS／Android 都係；destination 座標＋travelmode=walking）。
 // 收藏可能冇存座標（到站牌收藏／舊收藏），撳嗰陣用 stopId 喺 stops.json 補查。
 function navBtnHtml(lat,lon,name,stopId){
   const la=(lat===null||lat===undefined||lat==='')?null:+lat,lo=(lon===null||lon===undefined||lon==='')?null:+lon;
@@ -513,10 +512,7 @@ window.navToStop=async function(lat,lon,name,stopId){
   }
   if(!isFinite(lat)||!isFinite(lon)){alert('呢站冇座標資料，開唔到導航');return}
   const dest=lat+','+lon;
-  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  location.href=isIOS
-    ?`https://maps.apple.com/?daddr=${dest}&q=${encodeURIComponent(name||dest)}&dirflg=w`
-    :`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
+  location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
 };
 function viewFav(){
   const el=pageEl('fav');app=el;
