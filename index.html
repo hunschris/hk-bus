@@ -109,18 +109,18 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 </head>
 <body>
 <header><div><h1>🚌 香港巴士到站</h1><div class="sub">九巴 · 龍運 · 城巴 · 嶼巴即時到站</div></div></header>
-<div id="offlineBar"></div><div id="pager"><div id="track" style="transform:translateX(-200%)"><main class="page" data-page="fav"></main><main class="page" data-page="route"></main><main class="page" data-page="near">載入路線中…</main></div></div>
+<div id="offlineBar"></div><div id="pager"><div id="track" style="transform:translateX(0)"><main class="page" data-page="fav"><h2>收藏車站</h2><div class="mut">載入中…</div></main><main class="page" data-page="route"></main><main class="page" data-page="near">載入路線中…</main></div></div>
 <div id="alightBar"></div>
 <nav>
-<button data-tab="fav">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
+<button data-tab="fav" class="on">⭐ 收藏</button><button data-tab="route">🔍 路線</button><button data-tab="near">📍 附近車站</button>
 </nav>
 <div id="notifyModal" hidden></div>
 <div id="alightAlert" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const $=s=>document.querySelector(s);let app=document.querySelector('[data-page=near]');const pageEl=t=>document.querySelector(`[data-page=${t}]`);
+const $=s=>document.querySelector(s);let app=document.querySelector('[data-page=fav]');const pageEl=t=>document.querySelector(`[data-page=${t}]`);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let tab='near', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
+let tab='fav', routes=[], fares=null, stopsIdx=null, timer=null, cur=null, curStops=[];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
 // 舊 #fav= 路線收藏匯入已停用（收藏改為收藏車站）
 if(location.hash.startsWith('#fav='))history.replaceState(null,'',location.pathname);
@@ -1696,10 +1696,10 @@ setInterval(pruneFiredEtaAlerts,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pruneFiredEtaAlerts()});
 updateOfflineBar();
 loadRoutes().then(()=>{updateOfflineBar();
-  const first=routes.length?'near':'fav';
-  tab=first;app=pageEl(first);setTrack(trackX(TAB_ORDER.indexOf(first)),false);
-  ['fav','route'].forEach(t=>{if(t!==first){app=pageEl(t);try{t==='fav'?viewFav():viewRoute()}catch(e){}}});
-  app=pageEl(first);setTab(first,false)})
+  // 預設打開收藏頁；路線頁預先 render 俾掃頁露出，附近頁等撳入先定位
+  tab='fav';app=pageEl('fav');setTrack(0,false);
+  app=pageEl('route');try{viewRoute()}catch(e){}
+  app=pageEl('fav');setTab('fav',false)})
   .catch(()=>{staleData=true;updateOfflineBar();tab='fav';setTab('fav',false)});
 </script>
 </body>
