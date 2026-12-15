@@ -55,7 +55,7 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .eta{margin-left:auto;text-align:right;color:var(--green);font-weight:600;white-space:nowrap}.eta small{display:block;color:var(--muted);font-weight:400}.eta .last-passed{color:var(--fav-off);font-weight:500}
 nav{flex:none;display:flex;background:var(--nav);padding:8px 8px calc(max(env(safe-area-inset-bottom) - 14px,8px));gap:8px}
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
-.mapwrap{position:sticky;top:0;z-index:600;margin:6px -14px 4px;background:var(--bg);padding:6px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(300px,38vh);min-height:220px;border-radius:0;position:relative;z-index:0}.maptoggle{position:absolute;top:16px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:58px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+.mapwrap{position:sticky;top:0;z-index:600;margin:6px -14px 4px;background:var(--bg);padding:6px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(270px,34.2vh);min-height:198px;border-radius:0;position:relative;z-index:0}.maptoggle{position:absolute;top:16px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:58px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}.userloc-icon{background:none;border:none;pointer-events:none!important}.userloc{position:relative;width:64px;height:64px;pointer-events:none}.userloc-cone{position:absolute;left:0;top:0;width:64px;height:64px;opacity:0;transform:rotate(0deg);transform-origin:50% 50%}.userloc.has-heading .userloc-cone{opacity:1}.userloc-dot{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-11px 0 0 -11px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .mut{color:var(--muted);font-size:13px}#offlineBar{flex:none;display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:8px 15px;font-size:16px;font-weight:700}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{min-width:0;height:auto;padding:6px 10px;border-radius:7px;font-size:15px}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
 /* 路線搜尋：鍵盤固定底部（貼 tab bar 上面，好似系統鍵盤），結果喺上面捲 */
 .page.searchpage{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
@@ -813,6 +813,54 @@ function clearMapLayers(){
   drawUserLocation();
 }
 let userPos=null,userMarker=null,userCircle=null,geoWatchId=null;
+let userHeading=null,compassOn=false,compassSeen=false;
+function userLocIcon(){
+  return L.divIcon({className:'userloc-icon',iconSize:[64,64],iconAnchor:[32,32],
+    html:'<div class="userloc"><svg class="userloc-cone" viewBox="0 0 64 64"><defs><radialGradient id="ulcone" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#0a84ff" stop-opacity=".55"/><stop offset="100%" stop-color="#0a84ff" stop-opacity="0"/></radialGradient></defs><path d="M32 32 L15 3 A32 32 0 0 1 49 3 Z" fill="url(#ulcone)"/></svg><div class="userloc-dot"></div></div>'});
+}
+function applyUserHeading(){
+  if(!userMarker||!userMarker.getElement)return;
+  const el=userMarker.getElement();if(!el)return;
+  const box=el.querySelector('.userloc');if(!box)return;
+  if(userHeading===null){box.classList.remove('has-heading');return}
+  box.classList.add('has-heading');
+  const cone=box.querySelector('.userloc-cone');
+  if(cone)cone.style.transform='rotate('+userHeading.toFixed(1)+'deg)';
+}
+function setUserHeading(deg,smooth){
+  if(deg===null||deg===undefined||!isFinite(deg))return;
+  deg=((deg%360)+360)%360;
+  if(smooth&&userHeading!==null){
+    let diff=((deg-userHeading+540)%360)-180;
+    if(Math.abs(diff)<0.5)return;
+    deg=((userHeading+diff*0.35)%360+360)%360;
+  }
+  userHeading=deg;applyUserHeading();
+}
+function onDeviceOrientation(e){
+  let raw=null;
+  if(typeof e.webkitCompassHeading==='number'&&isFinite(e.webkitCompassHeading)){
+    if(typeof e.webkitCompassAccuracy==='number'&&e.webkitCompassAccuracy<0)return;
+    raw=e.webkitCompassHeading;
+  }else if(e.absolute&&typeof e.alpha==='number'&&isFinite(e.alpha)){
+    raw=360-e.alpha;
+  }else return;
+  const sa=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:0;
+  compassSeen=true;
+  setUserHeading(raw-sa,true);
+}
+function startCompass(){
+  if(compassOn||typeof DeviceOrientationEvent==='undefined')return;
+  compassOn=true;
+  window.addEventListener('deviceorientationabsolute',onDeviceOrientation,true);
+  window.addEventListener('deviceorientation',onDeviceOrientation,true);
+}
+function requestCompass(){
+  // iOS 要用戶手勢先可以請求羅盤權限，撳定位掣時叫
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(st=>{if(st==='granted')startCompass()}).catch(()=>{});
+  }else startCompass();
+}
 function drawUserLocation(){
   if(!map||!window.L||!userPos)return;
   if(map.getContainer&&!document.body.contains(map.getContainer()))return;
@@ -820,8 +868,8 @@ function drawUserLocation(){
   if(userCircle)userCircle.setLatLng(ll).setRadius(userPos.acc||0);
   else userCircle=L.circle(ll,{radius:userPos.acc||0,color:'#0a84ff',weight:1,fillColor:'#0a84ff',fillOpacity:.15}).addTo(mapLayer||map);
   if(userMarker)userMarker.setLatLng(ll);
-  else userMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(mapLayer||map).bindPopup('你嘅位置');
-  if(userMarker.bringToFront)userMarker.bringToFront();
+  else userMarker=L.marker(ll,{icon:userLocIcon(),interactive:false,keyboard:false,zIndexOffset:1000}).addTo(mapLayer||map);
+  applyUserHeading();
 }
 let lastGeoDraw=0;
 function onGeoPos(pos){
@@ -829,10 +877,12 @@ function onGeoPos(pos){
   const moved=!userPos||Math.abs(lat-userPos.lat)>0.00005||Math.abs(lon-userPos.lon)>0.00005;
   userPos={lat,lon,acc:pos.coords.accuracy||0};
   store.set('hkbus-last-pos',userPos);
+  if(!compassSeen&&typeof pos.coords.heading==='number'&&isFinite(pos.coords.heading)&&(pos.coords.speed===null||pos.coords.speed===undefined||pos.coords.speed>1))setUserHeading(pos.coords.heading,true);
   const now=Date.now();
   if(moved||now-lastGeoDraw>5000){lastGeoDraw=now;drawUserLocation()}
 }
 function startGeoWatch(){
+  if(typeof DeviceOrientationEvent==='undefined'||typeof DeviceOrientationEvent.requestPermission!=='function')startCompass();
   if(geoWatchId!==null||!navigator.geolocation)return;
   geoWatchId=navigator.geolocation.watchPosition(onGeoPos,()=>{},{enableHighAccuracy:false,maximumAge:15000,timeout:20000});
 }
@@ -850,6 +900,7 @@ function maybeStartGeoWatch(){
   }else startGeoWatch();
 }
 window.locateMe=function(){
+  requestCompass();
   if(!navigator.geolocation||!map)return;
   const fly=()=>{if(userPos&&map)map.flyTo([userPos.lat,userPos.lon],Math.max(map.getZoom()||16,17),{duration:1.2})};
   startGeoWatch();
