@@ -80,7 +80,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .stopitem{border-bottom:1px solid var(--line)}.stopitem .stop{border-bottom:none}.stopitem.expanded .stop{padding-bottom:2px}
 .seqleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.stopitem:not(.boarditem) .seqleft{width:40px}.seqleft .fav{padding:2px 10px;line-height:1.25}
 .stopitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.stopitem.expanded .favtoggle svg{transform:rotate(180deg)}
-.stopexpand{display:none;padding:4px 4px 12px 54px}.stopitem.expanded .stopexpand{display:block}.stopexpand .alightbtn{margin-top:0}
+.stopexpand{display:none;padding:4px 4px 12px 54px}.stopitem.expanded .stopexpand{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.stopexpand .alightbtn{margin-top:0;padding:6px 16px;font-size:14px}
 .boarditem .stopexpand{padding-left:4px}.expandbtn{background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}
 #alightBar{flex:none;display:none;margin:0 14px 8px;padding:10px 12px;border-radius:14px;background:#123a5c;border:1px solid #2b6ea8}
 #alightBar.show{display:flex;gap:10px;align-items:center}
@@ -495,6 +495,29 @@ window.toggleFavExpand=function(btn){
   btn.setAttribute('aria-expanded',on?'true':'false');
   if(on)favExpanded.add(k);else favExpanded.delete(k);
 };
+// 「前往」：開地圖 app 步行導航去該站。iOS 用 Apple Maps（daddr 座標＋q 站名標籤＋dirflg=w 步行），
+// Android／其他用 Google Maps（destination 座標＋travelmode=walking）。
+// 收藏可能冇存座標（到站牌收藏／舊收藏），撳嗰陣用 stopId 喺 stops.json 補查。
+function navBtnHtml(lat,lon,name,stopId){
+  const la=(lat===null||lat===undefined||lat==='')?null:+lat,lo=(lon===null||lon===undefined||lon==='')?null:+lon;
+  const ok=la!==null&&lo!==null&&isFinite(la)&&isFinite(lo);
+  if(!ok&&!stopId)return'';
+  const arg=v=>JSON.stringify(v).replace(/"/g,'&quot;');
+  return `<button class="expandbtn navbtn" title="開啟地圖導航去 ${esc(name||'呢站')}" onclick="event.stopPropagation();navToStop(${arg(ok?la:null)},${arg(ok?lo:null)},${arg(name||'')},${arg(stopId||'')})">🧭 前往</button>`;
+}
+window.navToStop=async function(lat,lon,name,stopId){
+  lat=parseFloat(lat);lon=parseFloat(lon);
+  if((!isFinite(lat)||!isFinite(lon))&&stopId){
+    try{const idx=await loadStops();const st=idx.find(x=>String(x[0])===String(stopId));
+      if(st){lat=+st[2];lon=+st[3];if(!name)name=st[1]}}catch(e){}
+  }
+  if(!isFinite(lat)||!isFinite(lon)){alert('呢站冇座標資料，開唔到導航');return}
+  const dest=lat+','+lon;
+  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  location.href=isIOS
+    ?`https://maps.apple.com/?daddr=${dest}&q=${encodeURIComponent(name||dest)}&dirflg=w`
+    :`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
+};
 function viewFav(){
   const el=pageEl('fav');app=el;
   Object.assign(pageState.fav,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:false});
@@ -517,7 +540,7 @@ function viewFav(){
         <div class="favmid"><div class="mut">${esc(coLabel(f))}</div>${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">📌 標記</button></div></div>`;
+        ${(()=>{const n=getNotify()[favKey(f)];return n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:''})()}<div class="notify" onclick="event.stopPropagation()"><button onclick="openNotify(this)">🔔 預約通知</button><button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
     bindFavDrag();
   }
@@ -1359,7 +1382,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div></div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
+      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn?alightBtn+navBtnHtml(s.lat,s.lon,s.name,s.id):'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
   if(highlightSeq&&tab===owner)selectStop(highlightSeq);
   // 車費未到就後補，唔阻塞列表
@@ -1547,7 +1570,8 @@ window.openStop=async function(s){
     const board=ownerEl.querySelector('#board');
     if(!board||pageState[owner].token!==token||pageState[owner].kind!=='board')return;
     board.innerHTML=rows.length?rows.map(r=>{
-      const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,orig:'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,jointPartner:r.jointPartner||null};
+      const member=members.find(x=>x[0]===r.stopId)||members[0];
+      const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,orig:'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,lat:member?member[2]:null,lon:member?member[3]:null,jointPartner:r.jointPartner||null};
       if(r.dir==='I')fav.orig=r.dest;
       const entry=routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
@@ -1555,7 +1579,7 @@ window.openStop=async function(s){
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
       <div>往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div></div><div class="eta">${etaHtml(r.items)}</div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button></div></div>`}).join('')
+      <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0})">查看路線 ›</button>${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
   }
   pageState[owner].refresh=render;
