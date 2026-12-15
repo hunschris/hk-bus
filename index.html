@@ -57,6 +57,12 @@ nav{flex:none;display:flex;background:var(--nav);padding:8px 8px calc(max(env(sa
 nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{background:#1f6fb8;color:#fff}
 .mapwrap{position:sticky;top:0;z-index:600;margin:6px -14px 4px;background:var(--bg);padding:6px 0}.mapwrap.free{position:relative;top:auto;z-index:auto}#map{height:min(270px,34.2vh);min-height:198px;border-radius:0;position:relative;z-index:0}.maptoggle{position:absolute;top:16px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.locbtn{position:absolute;top:58px;right:10px;z-index:700;background:var(--nav);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 12px;font-size:13px}.pin{background:#1f6fb8;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}.userloc-icon{background:none;border:none;pointer-events:none!important}.userloc{position:relative;width:64px;height:64px;pointer-events:none}.userloc-cone{position:absolute;left:0;top:0;width:64px;height:64px;opacity:0;transform:rotate(0deg);transform-origin:50% 50%}.userloc.has-heading .userloc-cone{opacity:1}.userloc-dot{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-11px 0 0 -11px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .mut{color:var(--muted);font-size:13px}#offlineBar{flex:none;display:none;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:var(--warn-bg);color:var(--gold);font-size:14px}#offlineBar.show{display:block}.chip{background:var(--chip);color:var(--text);padding:8px 15px;font-size:16px;font-weight:700}.recent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.fav{color:var(--fav-off);background:none;font-size:20px;padding:4px}.fav.on{color:var(--gold)}.rchip{min-width:0;height:auto;padding:6px 10px;border-radius:7px;font-size:15px}.near-routes{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.kb.num{grid-template-columns:repeat(5,1fr);margin-top:12px}.kb button:disabled{opacity:.25}.kb button{background:var(--chip);color:var(--text);padding:13px 0;font-size:17px;font-weight:600;border-radius:10px}.kb button:active{background:var(--chip-active)}.kb .wide{grid-column:span 2}
+/* 路線頁：方向掣放路線號碼+公司右邊同一行，縮細；長名自動換行唔迫爆 */
+.routehead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.routehead .backbtn{flex:none;padding:7px 12px;font-size:14px}
+.routehead h2{flex:none;margin:0;font-size:22px;line-height:1.2}
+.dirbtns{margin-left:auto;display:flex;gap:6px;flex:1 1 170px;min-width:150px;justify-content:flex-end;flex-wrap:wrap}
+.dirbtns button{flex:1 1 auto;min-width:0;max-width:100%;padding:7px 9px;font-size:13px;line-height:1.3;white-space:normal;word-break:break-word;text-align:center}
 /* 路線搜尋：鍵盤固定底部（貼 tab bar 上面，好似系統鍵盤），結果喺上面捲 */
 .page.searchpage{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
 .searchtop{flex:none}
@@ -1028,11 +1034,10 @@ window.openRoute=async function(r,dir,highlightSeq){
   dir=dir||r.bound||'O';cur={r,dir};
   const baseDir=r.bound||'O',otherDir=baseDir==='O'?'I':'O';
   const from=dir===baseDir?r.orig:r.dest,to=dir===baseDir?r.dest:r.orig;
-  ownerEl.innerHTML=`<div class="row"><button class="ghost" onclick="goBack('${owner}')">‹ 返回</button>
-    <h2 style="margin:0">${esc(r.route)} <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2></div>
-    <div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>
-    ${r.co!=='nlb'?`<div class="row"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button>
-    <button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}
+  ownerEl.innerHTML=`<div class="routehead"><button class="ghost backbtn" onclick="goBack('${owner}')">‹ 返回</button>
+    <h2>${esc(r.route)} <span class="co">${esc(coLabel(r))}</span>${r.special?' <span class="co">特別班次</span>':''}</h2>
+    ${r.co!=='nlb'?`<div class="dirbtns"><button class="${dir===baseDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${baseDir}")'>往 ${esc(r.dest)}</button><button class="${dir===otherDir?'':'ghost'}" onclick='openRoute(${JSON.stringify(r)},"${otherDir}")'>往 ${esc(r.orig)}</button></div>`:''}</div>
+    ${r.co==='nlb'?`<div class="mut" style="margin:8px 0">${esc(from)+' → '+esc(to)}</div>`:''}
     ${mapHtml()}<div class="mut">路線形狀：hkbus.app（運輸署數據），虛線為站與站直線，僅供參考</div><div id="stops">載入車站中…</div>`;
   Object.assign(pageState[owner],{init:true,kind:'detail',refresh:null,mapRedraw:null,geo:true});
   curStops=[];
