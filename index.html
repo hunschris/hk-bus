@@ -133,6 +133,27 @@ function isFavStop(f){return getFavStops().some(x=>favKey(x)===favKey(f))}
 function toggleFavStop(f){let list=getFavStops();const k=favKey(f);
   list=list.some(x=>favKey(x)===k)?list.filter(x=>favKey(x)!==k):[...list,f];
   store.set('hkbus-fav',list);return list.some(x=>favKey(x)===k)}
+// 收藏目的地：orig/dest 係收藏時嗰個路線入口（bound 方向）嘅起訖總站，
+// 唔一定係 outbound。例如 15A 由「慈雲山(北)→平田」入口收藏，bound='I'、
+// orig=慈雲山(北)、dest=平田、dir='I'，目的地係 dest 而唔係 orig。
+// 舊寫法 dir==='I'?orig:dest 假設 bound 永遠係 'O'，bound='I' 嘅收藏就會調轉。
+function favDest(f){return f.dir===(f.bound||'O')?f.dest:f.orig}
+// 舊收藏自動修正：路線資料載入後，用總站配對返正確 bound（舊版可能冇存 bound，
+// 或者 bound 同 orig/dest 對唔上），修正後存返 localStorage，唔使用戶刪咗再收藏。
+let favBoundFixed=false;
+function fixFavBounds(){
+  if(favBoundFixed||!routes.length)return;favBoundFixed=true;
+  const list=getFavStops();let changed=false;
+  for(const f of list){
+    if(f.co!=='kmb'||!f.orig||!f.dest||f.orig===f.dest)continue;
+    const cands=routes.filter(x=>x.co==='kmb'&&x.route===f.route&&String(x.service||1)===String(f.service||1));
+    const exact=cands.find(x=>x.orig===f.orig&&x.dest===f.dest);
+    const swapped=cands.find(x=>x.orig===f.dest&&x.dest===f.orig);
+    if(exact){if(f.bound!==exact.bound){f.bound=exact.bound;changed=true}}
+    else if(swapped){f.orig=swapped.orig;f.dest=swapped.dest;f.bound=swapped.bound;changed=true}
+  }
+  if(changed)store.set('hkbus-fav',list);
+}
 
 const PUSH_API='https://hk-weather-push.hunschrischan.workers.dev';
 function getNotify(){return store.get('hkbus-notify',{})}
@@ -152,7 +173,7 @@ async function ensurePushSub(){
 }
 async function syncSchedule(f,setting){
   const sub=await ensurePushSub();
-  const dest=f.dir==='I'?f.orig:f.dest;
+  const dest=favDest(f);
   const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time,days:Array.isArray(setting.days)?setting.days:[]};
   const r=await fetch(PUSH_API+'/bus-schedule'+(setting.on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,schedule})});
   if(!r.ok)throw new Error('儲存排程失敗（'+r.status+'）');
@@ -179,7 +200,7 @@ window.openNotify=function(el){
 };
 function renderNotifyModal(){
   const f=getFavStops().find(f=>favKey(f)===notifyEdit.key);if(!f){closeNotify();return}
-  const dest=f.dir==='I'?f.orig:f.dest;
+  const dest=favDest(f);
   const every=notifyEdit.days.length===7;
   const chips=[1,2,3,4,5,6,0].map(d=>
     `<button class="daychip ${notifyEdit.days.includes(d)?'on':''}" onclick="toggleNotifyDay(${d})">${DAY_NAMES[d]}</button>`).join('');
@@ -270,7 +291,7 @@ async function pruneFiredEtaAlerts(){
 }
 async function syncEtaAlert(f,leadMin,on){
   const sub=await ensurePushSub();
-  const dest=f.dir==='I'?f.orig:f.dest;
+  const dest=favDest(f);
   const alert={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',leadMin,jointPartner:f.jointPartner||null};
   const r=await fetch(PUSH_API+'/bus-eta-alert'+(on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,alert})});
   if(!r.ok)throw new Error('儲存提醒失敗（'+r.status+'）');
@@ -285,7 +306,7 @@ window.openEtaAlert=function(f){
 };
 function renderEtaAlertModal(){
   if(!etaAlertEdit)return;
-  const f=etaAlertEdit.f,dest=f.dir==='I'?f.orig:f.dest;
+  const f=etaAlertEdit.f,dest=favDest(f);
   const chips=[3,5,10].map(m=>
     `<button class="labelchip ${etaAlertEdit.leadMin===m?'on':''}" onclick="setEtaLead(${m})">提前 ${m} 分鐘</button>`).join('');
   const el=$('#notifyModal');el.hidden=false;
@@ -328,7 +349,7 @@ let removeFavKey=null;
 window.removeFav=function(el){
   const f=favFromEl(el);if(!f)return;
   removeFavKey=favKey(f);
-  const dest=f.dir==='I'?f.orig:f.dest;
+  const dest=favDest(f);
   const n=getNotify()[removeFavKey];
   const el2=$('#notifyModal');el2.hidden=false;
   el2.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeRemoveFav()"><div class="modal">
@@ -360,7 +381,7 @@ window.openLabel=function(el){
 };
 function renderLabelModal(){
   const f=getFavStops().find(f=>favKey(f)===labelEdit.key);if(!f){closeLabel();return}
-  const dest=f.dir==='I'?f.orig:f.dest;
+  const dest=favDest(f);
   const cur=(f.label||'').trim();
   const presets=['返工','返屋企'].map(v=>
     `<button class="labelchip ${cur===v?'on':''}" onclick="setFavLabel('${v}')">${v==='返工'?'💼':'🏠'} ${v}</button>`).join('');
@@ -628,6 +649,7 @@ window.navToStop=async function(lat,lon,name,stopId){
   location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
 };
 function viewFav(){
+  fixFavBounds();
   const el=pageEl('fav');app=el;
   Object.assign(pageState.fav,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:false});
   const favs=getFavStops();
@@ -643,7 +665,7 @@ function viewFav(){
     if(favDrag||!listEl||pageState.fav.kind!=='list')return;
     listEl.innerHTML=list.map((f,i)=>{
       const times=etas[i]||[];
-      const dest=f.dir==='I'?f.orig:f.dest;
+      const dest=favDest(f);
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="favleft"><div class="${badgeClass(f)}">${esc(f.route)}</div><button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button></div>
         <div class="favmid">${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
@@ -837,7 +859,7 @@ async function stopEtaItems(r,stop,dir){
 // 收藏 ETA：聯營路線合併另一間公司班次
 async function favEtaItems(f){
   const items=await stopEtaItems({co:f.co,route:f.route,service:f.service,nlbId:f.nlbId,gmbId:f.gmbId},{id:f.stopId,seq:f.seq},f.dir);
-  const destTerm=f.dir===(f.bound||'O')?f.dest:f.orig;
+  const destTerm=favDest(f);
   let partner=f.jointPartner||null;
   if(!partner){
     const ps=jointPartners({co:f.co,route:f.route,service:f.service,orig:f.orig,dest:f.dest});
@@ -1703,7 +1725,9 @@ window.openStop=async function(s){
       const member=members.find(x=>x[0]===r.stopId)||members[0];
       const fav={co:r.co,coName:r.coName,route:r.route,dir:r.dir,service:1,gmbId:r.gmbId,region:r.region,singleDir:r.singleDir,orig:r.orig||'',dest:r.dir==='I'?'':r.dest,stopId:r.stopId,seq:r.seq,stopName:name,lat:member?member[2]:null,lon:member?member[3]:null,jointPartner:r.jointPartner||null};
       if(r.dir==='I')fav.orig=r.dest;
-      const entry=r.gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===r.gmbId):routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1');
+      const entry=r.gmbId?routes.find(x=>x.co==='gmb'&&x.gmbId===r.gmbId)
+        :(routes.find(x=>x.co===r.co&&x.route===r.route&&(x.bound||'O')===r.dir&&String(x.service||1)==='1')
+          ||routes.find(x=>x.co===r.co&&x.route===r.route&&String(x.service||1)==='1'));
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
       const boardKey='board|'+favKey(fav),expanded=stopExpanded.has(boardKey);
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
@@ -1721,7 +1745,7 @@ pruneFiredEtaAlerts();
 setInterval(pruneFiredEtaAlerts,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pruneFiredEtaAlerts()});
 updateOfflineBar();
-loadRoutes().then(()=>{updateOfflineBar();
+loadRoutes().then(()=>{fixFavBounds();updateOfflineBar();
   // 預設打開收藏頁；路線頁預先 render 俾掃頁露出，附近頁等撳入先定位
   tab='fav';app=pageEl('fav');setTrack(0,false);
   app=pageEl('route');try{viewRoute()}catch(e){}
