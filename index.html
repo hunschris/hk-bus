@@ -674,7 +674,7 @@ function viewFav(){
       const dest=favDest(f);
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="favleft"><div class="${badgeClass(f)}">${esc(f.route)}</div><button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button></div>
-        <div class="favmid">${esc(f.stopName)}<div class="mut">往 ${esc(dest||'')}</div>${f.label?`<span class="favlabel">📌 ${esc(f.label)}</span>`:''}</div>
+        <div class="favmid">往 ${esc(dest||'')}<div class="mut">${esc(f.stopName)}</div>${f.label?`<div><span class="favlabel">📌 ${esc(f.label)}</span></div>`:''}</div>
         <div class="eta">${etaHtml(times)}</div>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
         ${(()=>{const n=getNotify()[favKey(f)],ea=etaAlertActive(favKey(f));return (n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:'')+(ea?`<div class="schedline">⏰ 到站前提醒：提前 ${ea.leadMin} 分鐘</div>`:'')})()}<div class="notify" onclick="event.stopPropagation()">${f.co==='gmb'?'':'<button onclick="openNotify(this)">🔔 預約通知</button>'}${etaAlertBtnHtml(f)}<button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
