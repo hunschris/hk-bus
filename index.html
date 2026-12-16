@@ -479,7 +479,7 @@ function coLabel(r){const cos=badgeCos(r);return cos.length>1?cos.map(c=>CO_SHOR
 function partnerDir(p,destTerm){return termSim(p.dest,destTerm)?(p.bound||'O'):(p.bound==='I'?'O':'I')}
 function etaHtml(items){
   const list=(items||[]).filter(x=>x&&x.t).sort((a,b)=>(new Date(a.t)-new Date(b.t))||((a.est?1:0)-(b.est?1:0))).slice(0,3);
-  if(!list.length)return items&&items.lastPassed?'<span class="last-passed">尾班車已過</span>':'—';
+  if(!list.length)return items&&items.lastPassed?'<span class="last-passed">尾班車已過</span>':'<span class="last-passed">暫無班次</span>';
   const joint=new Set(list.map(x=>x.co)).size>1;
   const tag=x=>joint&&x.co?` · ${CO_SHORT[x.co]}`:'';
   const soon=Math.round((new Date(list[0].t)-Date.now())/60000)<=5;
