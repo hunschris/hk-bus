@@ -1,7 +1,7 @@
 // 香港巴士到站 — 離線模式 + 推送通知
 // HTML 永遠 network-first（唔會卡舊版），冇網先用 cache；
 // app 資產/車站/車費 precache；巴士 API network-first，冇網回上次資料並標記離線。
-const CACHE='hkbus-v42';
+const CACHE='hkbus-v43';
 const FIRED_CACHE='hkbus-eta-fired'; // 到站前提醒已推送標記，俾頁面清本地狀態
 const TILE_CACHE='hkbus-tiles-v4';
 const PRECACHE=['./','index.html','manifest.webmanifest','fares.json','stops.json','gmb-routes.json','freq.json','shapes.json',
@@ -150,7 +150,8 @@ self.addEventListener('push',e=>{
       try{const c=await caches.open(FIRED_CACHE);
         await c.put('eta-fired/'+encodeURIComponent(d.etaAlertId),new Response(String(Date.now())))}catch(_){}
     }
-    await self.registration.showNotification(d.title,{body:d.body,icon:'icon-192.png',badge:'icon-192.png',data:{url:d.url}});
+    // tag 去重：Worker 重試推送時同一提醒只會取代舊通知，唔會疊住彈兩次
+    await self.registration.showNotification(d.title,{body:d.body,icon:'icon-192.png',badge:'icon-192.png',tag:d.tag||undefined,renotify:false,data:{url:d.url}});
   })());
 });
 self.addEventListener('notificationclick',e=>{
@@ -160,4 +161,12 @@ self.addEventListener('notificationclick',e=>{
     for(const c of list){if(c.url.startsWith('https://hunschris.github.io/hk-bus'))return c.focus()}
     return clients.openWindow(url);
   }));
+});
+
+// 推送訂閱被系統換走時即刻用返同一 VAPID key 重新訂閱；
+// 新訂閱會喺下次開 app 時同步返 Worker 嘅提醒/排程記錄。
+self.addEventListener('pushsubscriptionchange',e=>{
+  const key=e.oldSubscription&&e.oldSubscription.options&&e.oldSubscription.options.applicationServerKey;
+  if(!key)return;
+  e.waitUntil(self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}).catch(()=>{}));
 });

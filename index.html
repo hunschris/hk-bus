@@ -181,10 +181,25 @@ async function ensurePushSub(){
   }
   return sub.toJSON();
 }
+// 聯營路線 partner 解析：收藏物件未必存咗 jointPartner（舊收藏/某啲入口），
+// 顯示 ETA 時係即時計，推送同步都要即時計，否則 Worker 只查一間公司，
+// 下一班係 partner 公司嘅車就會漏通知/遲通知。
+async function resolveJointPartner(f){
+  if(f.jointPartner)return f.jointPartner;
+  try{
+    const ps=jointPartners({co:f.co,route:f.route,service:f.service,orig:f.orig,dest:f.dest});
+    if(ps.length&&f.lat&&f.lon){
+      const partner=ps[0],pDir=partnerDir(partner,favDest(f));
+      const st=nearestStop(await partnerStops(partner,pDir),f.lat,f.lon);
+      if(st)return{co:partner.co,route:partner.route,service:partner.service||1,dir:pDir,stopId:st.id,seq:st.seq};
+    }
+  }catch(e){}
+  return null;
+}
 async function syncSchedule(f,setting){
   const sub=await ensurePushSub();
   const dest=favDest(f);
-  const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time,days:Array.isArray(setting.days)?setting.days:[]};
+  const schedule={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',time:setting.time,days:Array.isArray(setting.days)?setting.days:[],jointPartner:await resolveJointPartner(f)};
   const r=await fetch(PUSH_API+'/bus-schedule'+(setting.on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,schedule})});
   if(!r.ok)throw new Error('儲存排程失敗（'+r.status+'）');
 }
@@ -302,7 +317,7 @@ async function pruneFiredEtaAlerts(){
 async function syncEtaAlert(f,leadMin,on){
   const sub=await ensurePushSub();
   const dest=favDest(f);
-  const alert={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',leadMin,jointPartner:f.jointPartner||null};
+  const alert={id:favKey(f),co:f.co,route:f.route,dir:f.dir,service:f.service||1,nlbId:f.nlbId||null,stopId:f.stopId,stopName:f.stopName,dest:dest||'',leadMin,jointPartner:await resolveJointPartner(f)};
   const r=await fetch(PUSH_API+'/bus-eta-alert'+(on?'':'/delete'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub,alert})});
   if(!r.ok)throw new Error('儲存提醒失敗（'+r.status+'）');
   return r.json().catch(()=>({}));
@@ -339,7 +354,7 @@ window.confirmEtaAlert=async function(){
   try{
     const res=await syncEtaAlert(f,leadMin,true);
     const all=getEtaAlerts();
-    all[favKey(f)]={leadMin,createdAt:Date.now(),expiresAt:res.expiresAt||Date.now()+3*3600*1000};
+    all[favKey(f)]={leadMin,createdAt:Date.now(),expiresAt:res.expiresAt||Date.now()+3*3600*1000,fav:f};
     store.set('hkbus-eta-alerts',all);
     closeEtaAlert();refreshEtaAlertButtons();
     if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
@@ -1903,6 +1918,29 @@ window.openStop=async function(s){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 pruneFiredEtaAlerts();
 setInterval(pruneFiredEtaAlerts,30000);
+// 開 app 時靜默更新推送訂閱：iOS 推送訂閱有時會換 endpoint（重裝主畫面圖示、
+// 系統清理），Worker 存住舊訂閱就會推唔到（404/410）而用戶唔知。
+// 權限已批准同已有訂閱先做，唔彈權限詢問；先 prune 已推送嘅提醒，
+// 避免將已推完嘅提醒重新同步返去 Worker 變成下一班又推。
+(async()=>{
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||
+       !('Notification' in window)||Notification.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.ready;
+    if(!await reg.pushManager.getSubscription())return;
+    await pruneFiredEtaAlerts();
+    const alerts=getEtaAlerts();
+    for(const k of Object.keys(alerts)){
+      const a=alerts[k];
+      if(a&&a.expiresAt>Date.now()&&a.fav)await syncEtaAlert(a.fav,a.leadMin,true).catch(()=>{});
+    }
+    const notify=getNotify();
+    for(const f of getFavStops()){
+      const n=notify[favKey(f)];
+      if(n&&n.on)await syncSchedule(f,{time:n.time,on:true,days:n.days}).catch(()=>{});
+    }
+  }catch(e){}
+})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pruneFiredEtaAlerts()});
 updateOfflineBar();
 loadRoutes().then(()=>{fixFavBounds();updateOfflineBar();
