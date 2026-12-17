@@ -115,7 +115,7 @@ nav button{flex:1;background:transparent;color:var(--muted)}nav button.on{backgr
 .alightbtn{margin-top:5px;background:var(--chip2);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:13px}
 .alightbtn.on{background:#7a4a12;color:#ffd166;border-color:#a8742b;font-weight:700}
 /* 逐站/到站牌：星星搬去左邊站數字（到站牌係路線徽章）下面，右邊改下拉 chevron，
-   撳開先見落車提醒（到站牌係查看路線）；展開狀態存 stopExpanded，30 秒刷新保留 */
+   撳開先見距離提示（到站牌係查看路線）；展開狀態存 stopExpanded，30 秒刷新保留 */
 .stopitem{border-bottom:1px solid var(--line)}.stopitem .stop{border-bottom:none}.stopitem.expanded .stop{padding-bottom:2px}
 .seqleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.stopitem:not(.boarditem) .seqleft{width:40px}.seqleft .fav{padding:2px 10px;line-height:1.25}
 .stopitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.stopitem.expanded .favtoggle svg{transform:rotate(180deg)}
@@ -402,7 +402,7 @@ window.deleteEtaAlert=async function(){
 // === 所有通知 start ===
 // 收藏頁標題右邊「...」→「所有通知」：一次過睇晒全部已設定通知，
 // 包括冇收藏車站嘅到站前提醒（喺路線逐站／附近到站牌設定嗰啲，
-// 本地狀態存喺 hkbus-eta-alerts 並帶 fav 物件）同落車提醒；
+// 本地狀態存喺 hkbus-eta-alerts 並帶 fav 物件）同距離提示；
 // 預約通知只可以喺收藏卡設定。列表入面可以直接取消，唔使逐個搵返原站。
 function allNotificationCount(){
   const schedules=Object.values(getNotify()||{}).filter(n=>n&&n.on).length;
@@ -467,7 +467,7 @@ window.openAllNotifications=async function(){
   const alights=(typeof alight!=='undefined'&&alight)?[(()=>{
     const a=alight,isFav=favs.some(f=>f.route===a.route&&String(f.stopId)===String(a.stopId));
     const dist=(a.lastDist===null||a.lastDist===undefined)?'定位中':'距離約 '+fmtDist(a.lastDist);
-    return notifItemHtml({co:a.co,route:a.route},'🔔 落車提醒',
+    return notifItemHtml({co:a.co,route:a.route},'🔔 距離提示',
       [`${a.dest?'往 '+esc(a.dest)+' · ':''}第 ${a.seq} 站 ${esc(a.name)} · ${notifFavTag(isFav)}`,
        dist+' · 要保持 app 開住，唔好鎖屏'],'cancelAlightFromList','');
   })()]:[];
@@ -477,7 +477,7 @@ window.openAllNotifications=async function(){
   el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeFavMore()"><div class="modal notifmodal">
     <h3>🔔 所有通知</h3>
     <div class="mut">${total?'共 '+total+' 個已設定，包括未收藏車站嘅提醒':'未有設定任何通知。喺收藏卡撳「預約通知」，或者喺路線逐站／附近車站撳「到站前提醒」就可以設定。'}</div>
-    ${section('預約通知',schedules)}${section('到站前提醒',etas)}${section('落車提醒',alights)}
+    ${section('預約通知',schedules)}${section('到站前提醒',etas)}${section('距離提示',alights)}
     <div class="actions"><button class="ghost" onclick="closeFavMore()">關閉</button></div>
     </div></div>`;
   refreshFavMoreBadge();
@@ -1565,7 +1565,7 @@ window.toggleMapFixed=function(){const f=!mapFixed();store.set('hkbus-map-fixed'
   document.querySelectorAll('.mapwrap').forEach(w=>w.classList.toggle('free',!f));
   document.querySelectorAll('.maptoggle').forEach(b=>b.textContent=f?'📌 固定於上方':'↕ 隨畫面滑動');
   if(map)setTimeout(()=>map.invalidateSize(),50)};
-// === 落車提醒 start ===
+// === 距離提示 start ===
 // 逐站列表揀定落車站，GPS 高精度追蹤：500 米預警、200 米強提醒、
 // 120 米內當到站自動停；震機（支援嘅裝置）+ 通知 + 響聲 + 畫面提示。
 // iOS 主畫面 web app 切去背景/鎖屏會暫停 GPS，所以提醒期間用 Wake Lock
@@ -1586,13 +1586,13 @@ function alightBtnHtml(r,dir,s){
   if(!s.lat||!s.lon)return'';
   const key=[r.co,r.route,dir,s.seq].join('|');
   const on=alight&&alightKeyOf(alight)===key;
-  return `<button class="alightbtn${on?' on':''}" data-alightkey="${esc(key)}" title="到呢站之前提醒我落車" onclick="event.stopPropagation();openAlight(${s.seq})">${on?'🔔 已設定落車提醒':'🔔 落車提醒'}</button>`;
+  return `<button class="alightbtn${on?' on':''}" data-alightkey="${esc(key)}" title="到呢站之前提醒我落車" onclick="event.stopPropagation();openAlight(${s.seq})">${on?'🔔 已設定距離提示':'🔔 距離提示'}</button>`;
 }
 function refreshAlightButtons(){
   document.querySelectorAll('[data-alightkey]').forEach(b=>{
     const on=!!alight&&b.dataset.alightkey===alightKeyOf(alight);
     b.classList.toggle('on',on);
-    b.textContent=on?'🔔 已設定落車提醒':'🔔 落車提醒';
+    b.textContent=on?'🔔 已設定距離提示':'🔔 距離提示';
   });
 }
 function alightStopsLeft(){
@@ -1625,12 +1625,12 @@ function renderAlightBar(){
   }
   bar.dataset.key=key;
   bar.className='show'+(level?' '+level:'');
-  bar.innerHTML=`<div class="ab-main"><div class="ab-title">🔔 落車提醒：${esc(alight.route)} ${esc(alight.name)}</div><div class="ab-sub">${esc(alightBarSub())}</div></div><button onclick="cancelAlight()">取消</button>`;
+  bar.innerHTML=`<div class="ab-main"><div class="ab-title">🔔 距離提示：${esc(alight.route)} ${esc(alight.name)}</div><div class="ab-sub">${esc(alightBarSub())}</div></div><button onclick="cancelAlight()">取消</button>`;
 }
 window.openAlight=function(seq){
   if(!cur||!curStops||!curStops.length)return;
   const s=curStops.find(x=>x.seq===seq);if(!s)return;
-  if(!s.lat||!s.lon){alert('呢站冇座標資料，設定唔到落車提醒');return}
+  if(!s.lat||!s.lon){alert('呢站冇座標資料，設定唔到距離提示');return}
   const r=cur.r,dir=cur.dir;
   alightPending={co:r.co,route:r.route,dir,seq:s.seq,stopId:s.id,name:s.name,lat:s.lat,lon:s.lon,
     dest:dir===(r.bound||'O')?r.dest:r.orig,
@@ -1638,11 +1638,11 @@ window.openAlight=function(seq){
   const same=alight&&alightKeyOf(alight)===alightKeyOf(alightPending);
   const el=$('#notifyModal');el.hidden=false;
   el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeAlightModal()"><div class="modal">
-    <h3>🔔 落車提醒</h3>
+    <h3>🔔 距離提示</h3>
     <div class="mut">${esc(r.route)} · 第 ${s.seq} 站 ${esc(s.name)}${alightPending.dest?' · 往 '+esc(alightPending.dest):''}</div>
-    ${same?'<div>已經設定咗呢站做落車提醒。</div>':`<div style="line-height:1.6">
+    ${same?'<div>已經設定咗呢站做距離提示。</div>':`<div style="line-height:1.6">
       距離落車站約 <b>500 米</b>會預警，約 <b>200 米</b>會強提醒（通知＋響聲＋畫面提示${navigator.vibrate?'＋震機':'；iPhone 冇震機功能，會用通知＋響聲＋畫面提示'}），到站後自動停。
-      ${alight?'<br>而家已經有另一個落車提醒（'+esc(alight.route)+' '+esc(alight.name)+'），開始新嘅會取代佢。':''}
+      ${alight?'<br>而家已經有另一個距離提示（'+esc(alight.route)+' '+esc(alight.name)+'），開始新嘅會取代佢。':''}
       <br><b>⚠️ 要保持 app 開住、唔好鎖屏</b>：iOS 主畫面 web app 切去背景或鎖屏會暫停 GPS，提醒會停。開始後會盡量保持螢幕喚醒，會用多啲電。</div>`}
     <div class="actions">
       ${same?'<button class="danger" onclick="closeAlightModal();cancelAlight()">取消提醒</button>':''}
@@ -1653,7 +1653,7 @@ window.openAlight=function(seq){
 window.closeAlightModal=function(){alightPending=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
 window.confirmAlight=async function(){
   if(!alightPending)return;
-  if(!navigator.geolocation){alert('呢部裝置唔支援定位，設定唔到落車提醒');closeAlightModal();return}
+  if(!navigator.geolocation){alert('呢部裝置唔支援定位，設定唔到距離提示');closeAlightModal();return}
   alight={...alightPending,startedAt:Date.now(),warned500:false,warned200:false,lastDist:null,minDist:null,lastSave:0};
   closeAlightModal();
   store.set('hkbus-alight',alight);
@@ -1662,7 +1662,7 @@ window.confirmAlight=async function(){
     try{await Notification.requestPermission()}catch(e){}
   }
   if('Notification' in window&&Notification.permission!=='granted')
-    alert('通知未批准，落車提醒只會用畫面提示同響聲。想收通知可以去設定允許通知。');
+    alert('通知未批准，距離提示只會用畫面提示同響聲。想收通知可以去設定允許通知。');
   renderAlightBar();refreshAlightButtons();
   startAlightWatch();requestAlightWakeLock();
   if(userPos)checkAlight();
@@ -1679,7 +1679,7 @@ function startAlightWatch(){
   alightWatchId=navigator.geolocation.watchPosition(
     pos=>onGeoPos(pos),
     err=>{
-      if(err&&err.code===1){alert('定位被拒絕，落車提醒已取消。請喺設定允許定位再試。');cancelAlight()}
+      if(err&&err.code===1){alert('定位被拒絕，距離提示已取消。請喺設定允許定位再試。');cancelAlight()}
     },
     {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
 }
@@ -1765,7 +1765,7 @@ function finishAlight(kind){
     notifyAlight('🚏 到站喇',route+' 已到 '+name+'，落車啦');
     showAlightAlert('🚏 到站喇','「'+name+'」到咗，落車啦！提醒已自動停止。');
   }else{
-    notifyAlight('⚠️ 可能已過站','似乎已過咗 '+name+'，落車提醒已停止');
+    notifyAlight('⚠️ 可能已過站','似乎已過咗 '+name+'，距離提示已停止');
     showAlightAlert('⚠️ 可能已過站','似乎已經過咗「'+name+'」，提醒已自動停止。');
   }
 }
@@ -1799,7 +1799,7 @@ function checkAlight(){
     startAlightWatch();requestAlightWakeLock();
   }else if(saved){try{localStorage.removeItem('hkbus-alight')}catch(e){}}
 })();
-// === 落車提醒 end ===
+// === 距離提示 end ===
 
 // 路線真實形狀（hkbus.app route-waypoints，源自運輸署 CSDI 數據；HK Bus Crawling@2021, https://github.com/hkbus/route-waypoints）
 // shapes.json 係由 data.hkbus.app/routeFareList 抽出嘅對照表：公司|路線|方向(|班次) -> {gtfsId}-{O|I}，
@@ -1959,7 +1959,7 @@ window.openRoute=async function(r,dir,highlightSeq){
       <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div>${etaAlertLineHtml(fav)}</div>
       <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||''}${etaAlertBtnHtml(fav,s.seq)}${navBtnHtml(s.lat,s.lon,s.name,s.id)}${alightBtn?'':'<span class="mut">呢站冇座標資料，設定唔到落車提醒</span>'}</div></div>`;
+      <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||''}${etaAlertBtnHtml(fav,s.seq)}${navBtnHtml(s.lat,s.lon,s.name,s.id)}${alightBtn?'':'<span class="mut">呢站冇座標資料，設定唔到距離提示</span>'}</div></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
   if(highlightSeq&&tab===owner)selectStop(highlightSeq);
   // 車費未到就後補，唔阻塞列表
