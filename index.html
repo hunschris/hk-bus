@@ -41,6 +41,21 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}.routebadge{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:54px;height:38px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-size:17px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;background:var(--chip);color:#fff}.co-kmb{background:#c62828;color:#fff}.co-lwb{background:#ef6c00;color:#111}.co-ctb{background:#fdd835;color:#111}.co-nlb{background:#1565c0;color:#fff}.co-gmb{background:#1e9e4a;color:#fff}.co-joint-kmb-ctb{background:linear-gradient(115deg,#c62828 0 49.5%,#fdd835 50.5% 100%)}.co-joint-lwb-ctb{background:linear-gradient(115deg,#ef6c00 0 49.5%,#fdd835 50.5% 100%)}.routebadge{background-clip:padding-box}.routebadge[class*='co-joint-']{color:#111;text-shadow:0 0 3px rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.9)}.route .routebadge{margin-right:8px;vertical-align:middle}
 .favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none}.favitem.expanded .stop{padding-bottom:2px}.favitem .stop{gap:8px}.favleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.favleft .fav{padding:2px 10px;line-height:1.25}.favmid{flex:1 1 auto;min-width:0}.favitem .eta{flex:none}.favtoggle{width:44px;height:44px;padding:0;border-radius:50%;flex:none;align-self:center;display:flex;align-items:center;justify-content:center;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease,color .2s ease,border-color .2s ease,transform .15s ease}.favtoggle svg{width:20px;height:20px;display:block;transition:transform .28s cubic-bezier(.4,0,.2,1)}.favtoggle:active{transform:scale(.9)}.favtoggle:focus-visible{outline:2px solid #4da3e8;outline-offset:2px}.favitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.favitem.expanded .favtoggle svg{transform:rotate(180deg)}
+/* 收藏頁標題右邊「...」更多功能掣 + 通知數目徽章；所有通知列表彈窗 */
+.favhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.favhead h2{margin:16px 0 12px}
+.favmore{position:relative;width:44px;height:44px;padding:0;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--text);font-size:20px;font-weight:800;letter-spacing:1px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.favmore:active{transform:scale(.92)}.favmore:focus-visible{outline:2px solid #4da3e8;outline-offset:2px}
+.favmore .morecount{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#e53935;color:#fff;font-size:12px;font-weight:700;letter-spacing:0;display:flex;align-items:center;justify-content:center}
+.favmore .morecount[hidden]{display:none}
+.moremenu-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:15px 16px;font-size:16px;margin-top:6px}
+.moremenu-btn .mut{font-size:14px}
+.notifmodal{max-height:min(86dvh,calc(var(--app-height,100dvh) - 24px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.notifsec{color:var(--muted);font-size:13px;font-weight:700;margin:16px 0 2px}
+.notifitem{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.notifitem:last-of-type{border-bottom:none}
+.notifmain{flex:1 1 auto;min-width:0;line-height:1.45;word-break:break-word}
+.notiftitle{font-weight:700}
+.notifcancel{flex:none;background:none;color:var(--danger);border:1px solid var(--danger-border);border-radius:999px;padding:6px 14px;font-size:14px}
 #favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}
 /* 收藏頁下拉更新：內容跟手指下移，頂部露出指示器，放開過門檻即刷新 ETA */
 [data-page=fav]{position:relative}
@@ -284,6 +299,7 @@ function etaAlertBtnHtml(f,seq){
   return `<button class="expandbtn etaalertbtn${a?' on':''}" data-etaalertkey="${esc(key)}"${seq?` data-etaalertseq="${seq}"`:''} title="巴士到站前推送提醒（一次過）" onclick="event.stopPropagation();openEtaAlert(${arg})">${a?`⏰ 已設定（提前 ${a.leadMin} 分鐘）`:'⏰ 到站前提醒'}</button>`;
 }
 function refreshEtaAlertButtons(){
+  refreshFavMoreBadge();
   document.querySelectorAll('[data-etaalertkey]').forEach(b=>{
     const a=etaAlertActive(b.dataset.etaalertkey);
     b.classList.toggle('on',!!a);
@@ -369,6 +385,114 @@ window.deleteEtaAlert=async function(){
   if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
 };
 // === 到站前提醒 end ===
+// === 所有通知 start ===
+// 收藏頁標題右邊「...」→「所有通知」：一次過睇晒全部已設定通知，
+// 包括冇收藏車站嘅到站前提醒（喺路線逐站／附近到站牌設定嗰啲，
+// 本地狀態存喺 hkbus-eta-alerts 並帶 fav 物件）同落車提醒；
+// 預約通知只可以喺收藏卡設定。列表入面可以直接取消，唔使逐個搵返原站。
+function allNotificationCount(){
+  const schedules=Object.values(getNotify()||{}).filter(n=>n&&n.on).length;
+  const etas=Object.keys(getEtaAlerts()).filter(k=>etaAlertActive(k)).length;
+  return schedules+etas+(typeof alight!=='undefined'&&alight?1:0);
+}
+function favHeadHtml(){
+  const n=allNotificationCount();
+  return `<div class="favhead"><h2>收藏車站</h2><button class="favmore" title="更多功能" aria-label="更多功能" onclick="openFavMore()">···<span class="morecount" id="favMoreCount"${n?'':' hidden'}>${n}</span></button></div>`;
+}
+function refreshFavMoreBadge(){
+  const el=document.querySelector('#favMoreCount');if(!el)return;
+  const n=allNotificationCount();
+  el.hidden=!n;el.textContent=n;
+}
+window.openFavMore=function(){
+  const n=allNotificationCount();
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeFavMore()"><div class="modal">
+    <h3>更多功能</h3>
+    <button class="moremenu-btn" onclick="openAllNotifications()"><span>🔔 所有通知</span><span class="mut">${n?n+' 個已設定':'未有設定'} ›</span></button>
+    <div class="actions"><button class="ghost" onclick="closeFavMore()">關閉</button></div>
+    </div></div>`;
+};
+window.closeFavMore=function(){const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+function notifFavTag(isFav){return isFav?'⭐ 已收藏':'未收藏'}
+function notifItemHtml(f,title,subLines,cancelFn,key){
+  return `<div class="notifitem"><div class="${badgeClass(f)}">${esc(f.route||'')}</div>
+    <div class="notifmain"><div class="notiftitle">${title}</div>${subLines.map(s=>`<div class="mut">${s}</div>`).join('')}</div>
+    <button class="notifcancel" data-notifkey="${esc(key||'')}" onclick="${cancelFn}(this)">取消</button></div>`;
+}
+function fmtClock(ts){
+  const d=new Date(ts),p=v=>String(v).padStart(2,'0');
+  const hm=p(d.getHours())+':'+p(d.getMinutes());
+  const today=new Date();
+  return d.toDateString()===today.toDateString()?hm:(d.getMonth()+1)+'月'+d.getDate()+'日 '+hm;
+}
+function favFromKey(key){
+  const [co,route,dir,service,stopId]=String(key).split('|');
+  return{co,route,dir,service:+service||1,stopId,stopName:'',orig:'',dest:''};
+}
+window.openAllNotifications=async function(){
+  await pruneFiredEtaAlerts(); // 先清走已推送／已過期，唔好列啲已經唔存在嘅
+  const favs=getFavStops(),favKeys=new Set(favs.map(favKey));
+  const notify=getNotify()||{};
+  const schedules=Object.keys(notify).filter(k=>notify[k]&&notify[k].on).map(k=>{
+    const f=favs.find(x=>favKey(x)===k)||favFromKey(k),n=notify[k];
+    const dest=favDest(f);
+    return notifItemHtml(f,`🔔 預約通知 · ${esc(daysLabel(n.days))} ${esc(n.time||'08:00')}`,
+      [`${dest?'往 '+esc(dest)+' · ':''}${esc(f.stopName||'車站')} · ${esc(coLabel(f))} · ${notifFavTag(favKeys.has(k))}`,
+       '到時推送下兩班次到站時間'],'cancelScheduleFromList',k);
+  });
+  const alerts=getEtaAlerts();
+  const etas=Object.keys(alerts).filter(k=>etaAlertActive(k)).map(k=>{
+    const a=alerts[k],f=a.fav||favs.find(x=>favKey(x)===k)||favFromKey(k);
+    const dest=favDest(f);
+    return notifItemHtml(f,`⏰ 到站前提醒 · 提前 ${a.leadMin} 分鐘`,
+      [`${dest?'往 '+esc(dest)+' · ':''}${esc(f.stopName||'車站')} · ${esc(coLabel(f))} · ${notifFavTag(favKeys.has(k))}`,
+       `一次過，推完自動取消 · 有效至 ${fmtClock(a.expiresAt)}`],'cancelEtaFromList',k);
+  });
+  const alights=(typeof alight!=='undefined'&&alight)?[(()=>{
+    const a=alight,isFav=favs.some(f=>f.route===a.route&&String(f.stopId)===String(a.stopId));
+    const dist=(a.lastDist===null||a.lastDist===undefined)?'定位中':'距離約 '+fmtDist(a.lastDist);
+    return notifItemHtml({co:a.co,route:a.route},'🔔 落車提醒',
+      [`${a.dest?'往 '+esc(a.dest)+' · ':''}第 ${a.seq} 站 ${esc(a.name)} · ${notifFavTag(isFav)}`,
+       dist+' · 要保持 app 開住，唔好鎖屏'],'cancelAlightFromList','');
+  })()]:[];
+  const total=schedules.length+etas.length+alights.length;
+  const section=(title,items)=>items.length?`<div class="notifsec">${title}（${items.length}）</div>${items.join('')}`:'';
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeFavMore()"><div class="modal notifmodal">
+    <h3>🔔 所有通知</h3>
+    <div class="mut">${total?'共 '+total+' 個已設定，包括未收藏車站嘅提醒':'未有設定任何通知。喺收藏卡撳「預約通知」，或者喺路線逐站／附近車站撳「到站前提醒」就可以設定。'}</div>
+    ${section('預約通知',schedules)}${section('到站前提醒',etas)}${section('落車提醒',alights)}
+    <div class="actions"><button class="ghost" onclick="closeFavMore()">關閉</button></div>
+    </div></div>`;
+  refreshFavMoreBadge();
+};
+window.cancelScheduleFromList=async function(btn){
+  const k=btn.dataset.notifkey;if(!k)return;
+  btn.disabled=true;btn.textContent='取消中…';
+  const f=getFavStops().find(x=>favKey(x)===k)||favFromKey(k);
+  const n=(getNotify()||{})[k];
+  try{await syncSchedule(f,{time:n&&n.time,on:false,days:[]})}catch(e){}
+  const all=getNotify();delete all[k];store.set('hkbus-notify',all);
+  if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
+  openAllNotifications();
+};
+window.cancelEtaFromList=async function(btn){
+  const k=btn.dataset.notifkey;if(!k)return;
+  btn.disabled=true;btn.textContent='取消中…';
+  const a=getEtaAlerts()[k];
+  const f=(a&&a.fav)||getFavStops().find(x=>favKey(x)===k)||favFromKey(k);
+  try{await syncEtaAlert(f,a?a.leadMin:5,false)}catch(e){}
+  const all=getEtaAlerts();delete all[k];store.set('hkbus-eta-alerts',all);
+  refreshEtaAlertButtons();
+  if(tab==='fav'&&pageState.fav.kind==='list')viewFav();
+  openAllNotifications();
+};
+window.cancelAlightFromList=function(){
+  cancelAlight();
+  openAllNotifications();
+};
+// === 所有通知 end ===
 // 收藏頁撳星取消收藏：先彈確認，防誤觸（其他頁星星唔經呢度）
 let removeFavKey=null;
 window.removeFav=function(el){
@@ -727,9 +851,9 @@ function viewFav(){
   const el=pageEl('fav');app=el;
   Object.assign(pageState.fav,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:false});
   const favs=getFavStops();
-  if(!favs.length){el.innerHTML=favShellHtml('<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>');return}
+  if(!favs.length){el.innerHTML=favShellHtml(favHeadHtml()+'<div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>');return}
   if(!el.querySelector('#favList .favitem'))
-    el.innerHTML=favShellHtml('<h2>收藏車站</h2><div class="mut" style="margin:-6px 0 4px">'+(favs.length>1?'長按收藏卡拖動可排序 · ':'')+'下拉更新</div><div id="favList">載入到站時間中…</div>');
+    el.innerHTML=favShellHtml(favHeadHtml()+'<div class="mut" style="margin:-6px 0 4px">'+(favs.length>1?'長按收藏卡拖動可排序 · ':'')+'下拉更新</div><div id="favList">載入到站時間中…</div>');
   async function render(){
     if(favDrag)return;
     const list=getFavStops();
@@ -752,6 +876,7 @@ function viewFav(){
   pageState.fav.refresh=render;
   render();clearInterval(timer);
   timer=setInterval(()=>{if(tab==='fav'&&pageState.fav.kind==='list')render()},30000);
+  refreshFavMoreBadge();
 }
 // 收藏拖放排序：長按收藏卡拖動上下排位，次序存入 hkbus-fav 陣列次序（localStorage）
 let favDrag=null,favSuppressClick=false;
@@ -1351,6 +1476,7 @@ function alightBarSub(){
   return '距離約 '+fmtDist(alight.lastDist)+leftTxt+' · 請保持 app 開住，唔好鎖屏';
 }
 function renderAlightBar(){
+  refreshFavMoreBadge();
   const bar=$('#alightBar');if(!bar)return;
   if(!alight){bar.className='';bar.innerHTML='';bar.dataset.key='';return}
   const level=alight.lastDist!==null&&alight.lastDist!==undefined&&alight.lastDist<=ALIGHT_URGENT_M?'urgent'
