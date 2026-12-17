@@ -461,11 +461,44 @@ function fareAt(co,route,bound,service,seq){
   if(h&&h[i]&&f&&f[i]&&h[i]!==f[i])return `平日 $${f[i]} · 假日 $${h[i]}`;
   return f&&f[i]?`$${f[i]}`:null;
 }
-function etaText(iso){if(!iso)return'—';const m=Math.round((new Date(iso)-Date.now())/60000);return m<=0?'即將到站':m+' 分鐘'}
+// ETA 過咗預計到站時間之後只保留 60 秒寬限（上落客／API 延遲）；
+// 超過寬限當已離站剔走，唔可以無限寫「即將到站」（離線舊資料／API 回舊時間都一樣）
+const ETA_GRACE_MS=60000;
+function etaAlive(iso,now){const t=new Date(iso).getTime();return isFinite(t)&&t-(now||Date.now())>-ETA_GRACE_MS}
+function etaText(iso){if(!iso)return'—';const d=new Date(iso)-Date.now();if(d<=-ETA_GRACE_MS)return'已離站';const m=Math.round(d/60000);return m<=0?'即將到站':m+' 分鐘'}
 // 下一班即時倒數 mm:ss（每秒自己減，唔使等 ETA 刷新）；5:00 或以上綠色，4:59 或以下黃色
-function countdownText(iso){const s=Math.ceil((new Date(iso)-Date.now())/1000);if(s<=0)return'即將到站';return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function countdownText(iso){const s=Math.ceil((new Date(iso)-Date.now())/1000);if(s<=-ETA_GRACE_MS/1000)return'已離站';if(s<=0)return'即將到站';return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function countdownSoon(iso){return new Date(iso)-Date.now()<5*60000}
-function updateCountdowns(){document.querySelectorAll('[data-eta-countdown]').forEach(el=>{const iso=el.dataset.etaCountdown;const t=el.querySelector('[data-eta-time]');if(t)t.textContent=countdownText(iso);el.classList.toggle('eta-soon',countdownSoon(iso))})}
+let lastEtaExpiryRefresh=0;
+function updateCountdowns(){
+  const now=Date.now();let expiredHere=false;
+  document.querySelectorAll('[data-eta-list]').forEach(wrap=>{
+    let items;try{items=JSON.parse(wrap.dataset.etaList)}catch(e){return}
+    if(!Array.isArray(items))return;
+    // 有班次過咗寬限：即刻用手上名單重畫（剔走已離站、下一班補上），唔等 30 秒刷新
+    if(items.some(x=>x&&x.t&&!etaAlive(x.t,now))){
+      const page=wrap.closest('.page');
+      if(page&&page.dataset.page===tab)expiredHere=true;
+      wrap.outerHTML=etaHtml(items);
+      return;
+    }
+    wrap.querySelectorAll('[data-eta-countdown]').forEach(el=>{
+      const iso=el.dataset.etaCountdown,t=el.querySelector('[data-eta-time]');
+      if(t&&t.textContent!==countdownText(iso))t.textContent=countdownText(iso);
+      el.classList.toggle('eta-soon',countdownSoon(iso));
+    });
+    // 第二、三班分鐘數都每秒跟住減，唔會停喺舊數字／舊「即將到站」
+    wrap.querySelectorAll('[data-eta-min]').forEach(el=>{
+      const txt=etaText(el.dataset.etaMin);
+      if(el.textContent!==txt)el.textContent=txt;
+    });
+  });
+  // 當前頁有車離站：即刻重新抓 ETA 補返新班次（最多 15 秒一次，防多站同時到期狂抓）
+  if(expiredHere&&!document.hidden&&now-lastEtaExpiryRefresh>15000){
+    const st=typeof pageState!=='undefined'&&pageState[tab];
+    if(st&&st.refresh){lastEtaExpiryRefresh=now;try{st.refresh()}catch(e){}}
+  }
+}
 setInterval(updateCountdowns,1000);
 // 聯營路線：同路線號、唔同公司、兩端總站相符（名稱寫法略有不同，用相似比對）
 const CO_SHORT={kmb:'九巴',lwb:'龍運',ctb:'城巴',nlb:'嶼巴',gmb:'專線小巴'};
@@ -493,12 +526,19 @@ function jointPartners(r){
 function coLabel(r){const cos=badgeCos(r);return cos.length>1?cos.map(c=>CO_SHORT[c]).join('＋')+'聯營':(CO_SHORT[cos[0]]||r.coName||'')}
 function partnerDir(p,destTerm){return termSim(p.dest,destTerm)?(p.bound||'O'):(p.bound==='I'?'O':'I')}
 function etaHtml(items){
-  const list=(items||[]).filter(x=>x&&x.t).sort((a,b)=>(new Date(a.t)-new Date(b.t))||((a.est?1:0)-(b.est?1:0))).slice(0,3);
-  if(!list.length)return items&&items.lastPassed?'<span class="last-passed">尾班車已過</span>':'<span class="last-passed">暫無班次</span>';
+  const now=Date.now();
+  const all=(items||[]).filter(x=>x&&x.t).sort((a,b)=>(new Date(a.t)-new Date(b.t))||((a.est?1:0)-(b.est?1:0)));
+  // 已離站（過 ETA+60 秒寬限）嘅班次唔顯示，下一班自動補上
+  const alive=all.filter(x=>etaAlive(x.t,now));
+  const list=alive.slice(0,3);
+  if(!list.length)return (items&&items.lastPassed)||all.some(x=>x.last)?'<span class="last-passed">尾班車已過</span>':'<span class="last-passed">暫無班次</span>';
   const joint=new Set(list.map(x=>x.co)).size>1;
   const tag=x=>joint&&x.co?` · ${CO_SHORT[x.co]}`:'';
   const first=`<span data-eta-countdown="${esc(list[0].t)}" class="eta-first${countdownSoon(list[0].t)?' eta-soon':''}">${list[0].last?'尾班車 ':''}<span data-eta-time>${countdownText(list[0].t)}</span>${tag(list[0])}</span>`;
-  return first+list.slice(1).map((x,i)=>`<small>${i===0&&!x.last?'下一班 ':''}${x.last?'尾班車 ':''}${x.est?'約 ':''}${etaText(x.t)}${tag(x)}${x.est?' · 估算':''}</small>`).join('');
+  const rest=list.slice(1).map((x,i)=>`<small>${i===0&&!x.last?'下一班 ':''}${x.last?'尾班車 ':''}${x.est?'約 ':''}<span data-eta-min="${esc(x.t)}">${etaText(x.t)}</span>${tag(x)}${x.est?' · 估算':''}</small>`).join('');
+  // 名單存入 DOM（最多 6 班），每秒檢查到期就地重畫，唔使等下一次抓取
+  const stored=alive.slice(0,6).map(x=>({t:x.t,co:x.co||'',last:!!x.last,est:!!x.est}));
+  return `<span data-eta-list="${esc(JSON.stringify(stored))}">${first}${rest}</span>`;
 }
 const partnerStopsCache=new Map();
 async function partnerStops(p,pDir){
@@ -988,6 +1028,8 @@ async function favEtaItems(f){
     }
   }
   if(partner)items.push(...await stopEtaItems({co:partner.co,route:partner.route,service:partner.service},{id:partner.stopId,seq:partner.seq},partner.dir));
+  // 剔走已離站嘅舊 ETA，先計補第三班／尾班，唔好俾舊班次佔位
+  for(let i=items.length-1;i>=0;i--)if(items[i].t&&!etaAlive(items[i].t))items.splice(i,1);
   if(items.filter(x=>x.t).length<3)await supplementThirdEta(f,items);
   if(partner&&items.filter(x=>x.t).length<3)
     await supplementThirdEta({co:partner.co,route:partner.route,dir:partner.dir,service:partner.service||1,seq:partner.seq},items);
