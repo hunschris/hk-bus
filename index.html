@@ -41,7 +41,17 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .stop{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.stop.sel{background:var(--sel);border-radius:10px}
 .seq{width:30px;height:30px;border-radius:50%;background:#1f6fb8;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}.routebadge{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:54px;height:38px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-size:17px;font-weight:800;letter-spacing:.02em;line-height:1;flex:none;background:var(--chip);color:#fff}.co-kmb{background:#c62828;color:#fff}.co-lwb{background:#ef6c00;color:#111}.co-ctb{background:#fdd835;color:#111}.co-nlb{background:#1565c0;color:#fff}.co-gmb{background:#1e9e4a;color:#fff}.co-joint-kmb-ctb{background:linear-gradient(115deg,#c62828 0 49.5%,#fdd835 50.5% 100%)}.co-joint-lwb-ctb{background:linear-gradient(115deg,#ef6c00 0 49.5%,#fdd835 50.5% 100%)}.routebadge{background-clip:padding-box}.routebadge[class*='co-joint-']{color:#111;text-shadow:0 0 3px rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.9)}.route .routebadge{margin-right:8px;vertical-align:middle}
 .favitem{border-bottom:1px solid var(--line);position:relative;background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.favitem .stop{border-bottom:none}.favitem.expanded .stop{padding-bottom:2px}.favitem .stop{gap:8px}.favleft{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.favleft .fav{padding:2px 10px;line-height:1.25}.favmid{flex:1 1 auto;min-width:0}.favitem .eta{flex:none}.favtoggle{width:44px;height:44px;padding:0;border-radius:50%;flex:none;align-self:center;display:flex;align-items:center;justify-content:center;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease,color .2s ease,border-color .2s ease,transform .15s ease}.favtoggle svg{width:20px;height:20px;display:block;transition:transform .28s cubic-bezier(.4,0,.2,1)}.favtoggle:active{transform:scale(.9)}.favtoggle:focus-visible{outline:2px solid #4da3e8;outline-offset:2px}.favitem.expanded .favtoggle{background:rgba(31,111,184,.5);border-color:rgba(125,190,245,.55);color:#fff}.favitem.expanded .favtoggle svg{transform:rotate(180deg)}
-#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}.notify{display:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{max-width:100%;word-break:break-word;text-align:left;background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favlabel{display:inline-block;max-width:100%;word-break:break-word;white-space:normal;line-height:1.4;margin-top:4px;background:var(--chip2);color:var(--gold);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}.labelrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.labelchip{background:var(--chip);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-size:15px}.labelchip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}.modal input[type=text]{font-size:16px}.favitem.expanded .schedline{padding-bottom:2px}
+#favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}
+/* 收藏頁下拉更新：內容跟手指下移，頂部露出指示器，放開過門檻即刷新 ETA */
+[data-page=fav]{position:relative}
+#favPtr{position:absolute;top:14px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-size:14px;opacity:0;pointer-events:none;z-index:5}
+#favPtr .ptr-icon{display:inline-block;font-size:18px;line-height:1;color:var(--green)}
+#favPtr.ready{color:var(--green)}
+#favPtr.refreshing{opacity:1!important;color:var(--green)}
+#favPtr.refreshing .ptr-icon{animation:ptrSpin .8s linear infinite}
+@keyframes ptrSpin{to{transform:rotate(360deg)}}
+#favContent{will-change:transform}
+#favContent.ptr-snap{transition:transform .28s cubic-bezier(.32,.72,.24,1)}.notify{display:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 4px 12px 4px;color:var(--muted);font-size:14px}.favitem.expanded .notify{display:flex}.notify>button{max-width:100%;word-break:break-word;text-align:left;background:var(--chip2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 16px;font-size:14px}.notify .sched,.schedline{color:var(--green);font-size:13px}.schedline{padding:2px 4px 10px}.favlabel{display:inline-block;max-width:100%;word-break:break-word;white-space:normal;line-height:1.4;margin-top:4px;background:var(--chip2);color:var(--gold);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}.labelrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.labelchip{background:var(--chip);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:9px 18px;font-size:15px}.labelchip.on{background:#1f6fb8;color:#fff;border-color:#1f6fb8}.modal input[type=text]{font-size:16px}.favitem.expanded .schedline{padding-bottom:2px}
 .modal-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-width:520px}
 .modal h3{margin:0 0 4px;font-size:18px}.modal .mut{margin-bottom:14px}
@@ -654,14 +664,17 @@ window.navToStop=async function(lat,lon,name,stopId){
   const dest=lat+','+lon;
   location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=walking`;
 };
+function favShellHtml(inner){
+  return '<div id="favPtr" aria-hidden="true"><span class="ptr-icon">↻</span><span class="ptr-text">下拉更新</span></div><div id="favContent">'+inner+'</div>';
+}
 function viewFav(){
   fixFavBounds();
   const el=pageEl('fav');app=el;
   Object.assign(pageState.fav,{init:true,kind:'list',refresh:null,mapRedraw:null,geo:false});
   const favs=getFavStops();
-  if(!favs.length){el.innerHTML='<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>';return}
+  if(!favs.length){el.innerHTML=favShellHtml('<h2>收藏車站</h2><div class="card">未有收藏車站。去「路線」揀路線，再喺逐站列表撳該站嘅 ☆ 加入收藏。</div>');return}
   if(!el.querySelector('#favList .favitem'))
-    el.innerHTML='<h2>收藏車站</h2>'+(favs.length>1?'<div class="mut" style="margin:-6px 0 4px">長按收藏卡拖動可排序</div>':'')+'<div id="favList">載入到站時間中…</div>';
+    el.innerHTML=favShellHtml('<h2>收藏車站</h2><div class="mut" style="margin:-6px 0 4px">'+(favs.length>1?'長按收藏卡拖動可排序 · ':'')+'下拉更新</div><div id="favList">載入到站時間中…</div>');
   async function render(){
     if(favDrag)return;
     const list=getFavStops();
@@ -786,6 +799,105 @@ function endFavDrag(commit){
   }
   setTimeout(()=>{favSuppressClick=false},400);
 }
+
+
+// 收藏頁下拉更新：頁頂向下拉，內容跟手下移（阻尼），放開過 56px 即刷新 ETA。
+// 只喺收藏列表、捲到最頂先觸發；左右掃頁（橫向為主）同長按拖放排序（按住唔郁先開始，
+// 移動 >10px 已取消長按）都唔會撞。更新期間指示器轉圈，內容停喺 52px，完成彈返。
+let favPtr=null,favPtrRefreshing=false,favPtrSuppressClick=false;
+document.addEventListener('click',e=>{
+  if(favPtrSuppressClick){e.preventDefault();e.stopPropagation();favPtrSuppressClick=false}
+},true);
+function favPtrEls(){
+  const el=pageEl('fav');
+  return{el,ptr:el.querySelector('#favPtr'),content:el.querySelector('#favContent')};
+}
+function setFavPtrOffset(offset){
+  const{ptr,content}=favPtrEls();if(!ptr||!content)return;
+  content.classList.remove('ptr-snap');
+  content.style.transform=offset>0?`translateY(${offset}px)`:'';
+  ptr.style.opacity=String(Math.min(1,offset/56));
+  ptr.classList.toggle('ready',offset>=56);
+  const icon=ptr.querySelector('.ptr-icon'),text=ptr.querySelector('.ptr-text');
+  if(icon)icon.style.transform=`rotate(${offset*4}deg)`;
+  if(text)text.textContent=offset>=56?'放開更新':'下拉更新';
+}
+function resetFavPtr(){
+  const{ptr,content}=favPtrEls();if(!ptr||!content)return;
+  content.classList.add('ptr-snap');
+  content.style.transform='';
+  ptr.classList.remove('ready','refreshing');
+  ptr.style.opacity='0';
+  const icon=ptr.querySelector('.ptr-icon'),text=ptr.querySelector('.ptr-text');
+  if(icon)icon.style.transform='';
+  if(text)text.textContent='下拉更新';
+  setTimeout(()=>{const c=favPtrEls().content;if(c)c.classList.remove('ptr-snap')},320);
+}
+async function doFavPtrRefresh(){
+  if(favPtrRefreshing)return;
+  favPtrRefreshing=true;
+  const{ptr,content}=favPtrEls();
+  if(ptr&&content){
+    content.classList.add('ptr-snap');
+    content.style.transform='translateY(52px)';
+    ptr.classList.remove('ready');ptr.classList.add('refreshing');
+    const icon=ptr.querySelector('.ptr-icon'),text=ptr.querySelector('.ptr-text');
+    if(icon)icon.style.transform='';
+    if(text)text.textContent='更新中…';
+  }
+  if(navigator.vibrate)navigator.vibrate(15);
+  const started=Date.now();
+  try{
+    const refresh=pageState.fav.refresh;
+    if(refresh)await refresh();else viewFav();
+    // 手動更新後重新計 30 秒自動更新，唔好即刻又刷一次
+    if(tab==='fav'&&pageState.fav.kind==='list'&&pageState.fav.refresh){
+      clearInterval(timer);
+      const r=pageState.fav.refresh;
+      timer=setInterval(()=>{if(tab==='fav'&&pageState.fav.kind==='list')r()},30000);
+    }
+  }catch(e){}
+  const wait=Math.max(0,550-(Date.now()-started));
+  if(wait)await new Promise(r=>setTimeout(r,wait));
+  favPtrRefreshing=false;
+  resetFavPtr();
+}
+(function bindFavPtr(){
+  const el=pageEl('fav');
+  el.addEventListener('touchstart',e=>{
+    favPtr=null;
+    if(favPtrRefreshing||favDrag||tab!=='fav'||pageState.fav.kind!=='list')return;
+    if(e.touches.length!==1||el.scrollTop>1)return;
+    if(e.target.closest&&e.target.closest('button,.modal-bg,input,textarea,select'))return;
+    const t=e.touches[0];
+    favPtr={id:t.identifier,x:t.clientX,y:t.clientY,locked:false,offset:0};
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(!favPtr||favPtrRefreshing)return;
+    if(favDrag){favPtr=null;resetFavPtr();return}
+    const t=[...e.changedTouches].find(x=>x.identifier===favPtr.id);
+    if(!t)return;
+    const dx=t.clientX-favPtr.x,dy=t.clientY-favPtr.y;
+    if(!favPtr.locked){
+      if(dy>12&&dy>Math.abs(dx)*1.2&&el.scrollTop<=1)favPtr.locked=true;
+      else if(dy<-12||Math.abs(dx)>24){favPtr=null;return}
+      else return;
+    }
+    e.preventDefault();e.stopPropagation();
+    favPtr.offset=dy<=0?0:Math.min(88,dy*0.65);
+    setFavPtrOffset(favPtr.offset);
+  },{passive:false});
+  function endPtr(cancelled){
+    if(!favPtr)return;
+    const p=favPtr;favPtr=null;
+    if(!p.locked)return;
+    if(p.offset>10){favPtrSuppressClick=true;setTimeout(()=>{favPtrSuppressClick=false},400)}
+    if(!cancelled&&p.offset>=56)doFavPtrRefresh();
+    else resetFavPtr();
+  }
+  el.addEventListener('touchend',()=>endPtr(false),{passive:true});
+  el.addEventListener('touchcancel',()=>endPtr(true),{passive:true});
+})();
 
 window.openFavStop=function(el){
   const f=favFromEl(el);if(!f)return;
