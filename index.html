@@ -56,6 +56,20 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .notifmain{flex:1 1 auto;min-width:0;line-height:1.45;word-break:break-word}
 .notiftitle{font-weight:700}
 .notifcancel{flex:none;background:none;color:var(--danger);border:1px solid var(--danger-border);border-radius:999px;padding:6px 14px;font-size:14px}
+.noticeitem{border-bottom:1px solid var(--line);padding:11px 0}
+.noticeitem:last-of-type{border-bottom:none}
+.noticehead{width:100%;text-align:left;background:none;color:var(--text);padding:0;border-radius:0}
+.noticetitle{font-weight:700;line-height:1.45;word-break:break-word}
+.noticemeta{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.45}
+.noticefav{display:inline-block;background:#4a3510;color:var(--gold);border:1px solid #a8742b;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px}
+.noticebody{display:none;margin-top:9px;color:var(--dest);font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.noticeitem.expanded .noticebody{display:block}
+.noticebody a{color:#7cc4ff}
+.specialnews{background:var(--chip2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-top:10px;line-height:1.55}
+.specialnews .snhead{font-weight:700}
+.snstatus{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-left:6px;background:#6e1f1f;color:#ffb3b3}
+.snstatus.closed{background:#1d4d33;color:#a7e8c3}
+.noticesearch{margin-top:12px}
 #favList.drag-on .favitem:not(.dragging){transition:transform .18s ease}.favitem.dragging{z-index:50;background:var(--sel);border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.55);opacity:.97}
 /* 收藏頁下拉更新：內容跟手指下移，頂部露出指示器，放開過門檻即刷新 ETA */
 [data-page=fav]{position:relative}
@@ -410,6 +424,7 @@ window.openFavMore=function(){
   el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeFavMore()"><div class="modal">
     <h3>更多功能</h3>
     <button class="moremenu-btn" onclick="openAllNotifications()"><span>🔔 所有通知</span><span class="mut">${n?n+' 個已設定':'未有設定'} ›</span></button>
+    <button class="moremenu-btn" onclick="openTrafficNotices()"><span>🚧 臨時改道／特別消息</span><span class="mut">運輸署通告 ›</span></button>
     <div class="actions"><button class="ghost" onclick="closeFavMore()">關閉</button></div>
     </div></div>`;
 };
@@ -493,6 +508,128 @@ window.cancelAlightFromList=function(){
   openAllNotifications();
 };
 // === 所有通知 end ===
+
+// === 臨時改道／特別消息 start ===
+// 更多功能選單 → 運輸署開放數據：
+// 1) 特別交通消息（即時，trafficnews.xml，只載最新一則事故消息）
+// 2) 交通通告「有關公共交通服務」+「特別交通及運輸措施」XML（每日更新）：
+//    只留生效日期近 90 日內至未來 60 日、內容同巴士／小巴／改道有關嘅通告；
+//    提及收藏路線嘅置頂標示；可搜尋路線號碼／地名／關鍵字，撳開睇全文。
+// 營辦商（九巴／城巴）本身冇公開通告 API，運輸署通告係統一官方來源。
+const TN_DISTRICTS={4:'南區',5:'中西區',6:'灣仔',7:'東區',8:'油尖旺',9:'深水埗',10:'九龍城',11:'黃大仙',12:'觀塘',13:'西貢',14:'沙田',15:'大埔',16:'北區',17:'元朗',18:'屯門',19:'荃灣',20:'葵青',21:'離島',23:'其他'};
+let trafficCache=null; // {at,special,notices,errors}
+function xmlText(el,tag){const e=el.getElementsByTagName(tag)[0];return e?(e.textContent||'').trim():''}
+function noticePlainText(html){
+  try{
+    const doc=new DOMParser().parseFromString(html||'','text/html');
+    const blocks=[...doc.querySelectorAll('p,div,li,tr')].map(e=>(e.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean);
+    const txt=(blocks.length?blocks.join('\n'):(doc.body?doc.body.textContent:'')).replace(/\n{3,}/g,'\n\n').trim();
+    return txt.replace(/^交通通告\s*\n?/,'');
+  }catch(e){return String(html||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()}
+}
+function parseNoticeDate(str){
+  const m=String(str||'').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  return m?new Date(+m[3],+m[2]-1,+m[1]):null;
+}
+function favRouteMatches(text){
+  const routes=[...new Set(getFavStops().map(f=>String(f.route||'').toUpperCase()).filter(Boolean))];
+  const up=String(text||'').toUpperCase();
+  // 前一個字唔可以係數字／字母，避免 15C 誤中 5C、13D 誤中 3D
+  const hit=(needle)=>{let i=up.indexOf(needle);while(i>=0){const prev=i?up[i-1]:'';if(!/[0-9A-Z]/.test(prev))return true;i=up.indexOf(needle,i+1)}return false};
+  return routes.filter(r=>hit(r+'號')||hit('第'+r)||hit(r+'線'));
+}
+async function fetchXml(url){
+  const res=await fetch(url,{cache:'no-cache'});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const doc=new DOMParser().parseFromString(await res.text(),'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('XML 解析失敗');
+  return doc;
+}
+async function loadTrafficNotices(force){
+  if(!force&&trafficCache&&Date.now()-trafficCache.at<10*60*1000)return trafficCache;
+  const feeds=[
+    {key:'special',url:'https://www.td.gov.hk/tc/special_news/trafficnews.xml'},
+    {key:'pt',label:'公共交通通告',url:'https://www.td.gov.hk/datagovhk_tis/traffic-notices/Notices_on_Public_Transports.xml'},
+    {key:'st',label:'特別交通及運輸措施',url:'https://www.td.gov.hk/datagovhk_tis/traffic-notices/Special_Traffic_and_Transport_Arrangement.xml'}
+  ];
+  const results=await Promise.allSettled(feeds.map(f=>fetchXml(f.url)));
+  const errors=[];let special=null;const notices=[];const seen=new Set();
+  const now=new Date();const from=new Date(now.getFullYear(),now.getMonth(),now.getDate()-90);
+  const to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+60);
+  results.forEach((r,i)=>{
+    const feed=feeds[i];
+    if(r.status!=='fulfilled'){errors.push(feed.key);return}
+    const doc=r.value;
+    if(feed.key==='special'){
+      const m=doc.getElementsByTagName('message')[0];
+      if(m)special={heading:xmlText(m,'INCIDENT_HEADING_CN'),detail:xmlText(m,'INCIDENT_DETAIL_CN'),
+        location:xmlText(m,'LOCATION_CN'),direction:xmlText(m,'DIRECTION_CN'),
+        status:xmlText(m,'INCIDENT_STATUS_CN'),statusEn:xmlText(m,'INCIDENT_STATUS_EN'),
+        date:xmlText(m,'ANNOUNCEMENT_DATE'),content:xmlText(m,'CONTENT_CN')};
+      return;
+    }
+    for(const m of doc.getElementsByTagName('Notice').length?doc.getElementsByTagName('Notice'):doc.documentElement.children){
+      const id=xmlText(m,'TNID');if(!id||seen.has(id))continue;
+      const eff=parseNoticeDate(xmlText(m,'StartEffectiveDate'));
+      if(!eff||eff<from||eff>to)continue;
+      const title=xmlText(m,'Title_TC');
+      const body=noticePlainText(xmlText(m,'Content_TC'));
+      if(!/巴士|小巴|改道|公共交通|運輸安排|遷移.{0,6}站|暫停.{0,6}站/.test(title+body))continue;
+      seen.add(id);
+      notices.push({id,title,body,eff:eff.getTime(),effLabel:xmlText(m,'StartEffectiveDate'),
+        district:TN_DISTRICTS[+xmlText(m,'TrafficNoticesDistrictID')]||'',kind:feed.label,
+        favRoutes:favRouteMatches(title+'\n'+body)});
+    }
+  });
+  notices.sort((a,b)=>(b.favRoutes.length>0)-(a.favRoutes.length>0)||b.eff-a.eff);
+  trafficCache={at:Date.now(),special,notices,errors};
+  return trafficCache;
+}
+function specialNewsHtml(sp){
+  if(!sp)return '<div class="specialnews"><div class="snhead">⚠️ 即時特別交通消息</div><div class="mut">暫時攞唔到運輸署即時消息，請稍後再試。</div></div>';
+  const closed=/CLOSED/i.test(sp.statusEn||'')||sp.status==='完結';
+  const when=sp.date?fmtClock(new Date(sp.date).getTime()):'';
+  const loc=[sp.location,sp.direction?'往'+sp.direction:''].filter(Boolean).join(' ');
+  return `<div class="specialnews"><div class="snhead">⚠️ 即時特別交通消息<span class="snstatus${closed?' closed':''}">${esc(sp.status||(closed?'完結':'進行中'))}</span></div>
+    <div class="noticemeta">${esc([sp.heading,sp.detail,loc,when].filter(Boolean).join(' · '))}</div>
+    <div>${esc(sp.content||'')}</div></div>`;
+}
+function noticeItemHtml(n){
+  const fav=n.favRoutes.length?`<span class="noticefav">⭐ 收藏路線 ${esc(n.favRoutes.join('、'))}</span>`:'';
+  return `<div class="noticeitem"><button class="noticehead" onclick="this.parentElement.classList.toggle('expanded')">
+    <div class="noticetitle">${esc(n.title)}${fav}</div>
+    <div class="noticemeta">生效 ${esc(n.effLabel)} · ${esc(n.kind)}${n.district?' · '+esc(n.district):''} · 撳開睇詳情</div></button>
+    <div class="noticebody">${esc(n.body)}\n<a href="https://www.td.gov.hk/tc/traffic_notices/index_id_${encodeURIComponent(n.id)}.html" target="_blank" rel="noopener">運輸署原文 ›</a></div></div>`;
+}
+window.renderTrafficList=function(){
+  const box=document.querySelector('#trafficList');if(!box||!trafficCache)return;
+  const q=(document.querySelector('#trafficSearch')?.value||'').trim().toUpperCase();
+  const list=trafficCache.notices.filter(n=>!q||(n.title+'\n'+n.body).toUpperCase().includes(q));
+  box.innerHTML=(list.length?list.slice(0,60).map(noticeItemHtml).join(''):'<div class="mut" style="margin-top:12px">冇符合嘅通告，試吓搜尋其他路線／地名。</div>')
+    +(list.length>60?`<div class="mut" style="margin-top:10px">顯示頭 60 項（共 ${list.length} 項），搜尋路線號碼或地名可以收窄。</div>`:'');
+};
+window.openTrafficNotices=async function(force){
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeFavMore()"><div class="modal notifmodal">
+    <h3>🚧 臨時改道／特別消息</h3>
+    <div class="mut">運輸署即時特別交通消息同交通通告（公共交通／特別運輸措施），提及你收藏路線嘅會置頂。</div>
+    <div id="trafficBody"><div class="mut" style="margin-top:12px">載入運輸署通告中…</div></div>
+    <div class="actions"><button class="ghost" onclick="openTrafficNotices(true)">↻ 更新</button><button class="ghost" onclick="closeFavMore()">關閉</button></div>
+    </div></div>`;
+  try{
+    const data=await loadTrafficNotices(!!force);
+    const body=document.querySelector('#trafficBody');if(!body)return; // 用戶已關閉彈窗
+    const partial=data.errors.length&&data.errors.length<3?'<div class="mut" style="margin-top:8px">部分通告暫時攞唔到，以下係成功載入嘅部分。</div>':'';
+    body.innerHTML=specialNewsHtml(data.special)+partial
+      +`<input id="trafficSearch" class="noticesearch" type="search" placeholder="搜尋路線號碼／地名／關鍵字" oninput="renderTrafficList()">`
+      +`<div class="notifsec">臨時改道及公共交通通告（近90日至未來60日生效，共 ${data.notices.length} 項）</div><div id="trafficList"></div>`;
+    renderTrafficList();
+  }catch(e){
+    const body=document.querySelector('#trafficBody');if(!body)return;
+    body.innerHTML='<div class="mut" style="margin-top:12px">載入失敗，請檢查網絡後撳「更新」再試。</div>';
+  }
+};
+// === 臨時改道／特別消息 end ===
 // 收藏頁撳星取消收藏：先彈確認，防誤觸（其他頁星星唔經呢度）
 let removeFavKey=null;
 window.removeFav=function(el){
