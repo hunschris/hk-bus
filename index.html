@@ -65,6 +65,22 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .noticebody{display:none;margin-top:9px;color:var(--dest);font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .noticeitem.expanded .noticebody{display:block}
 .noticebody a{color:#7cc4ff}
+/* MTR 路線圖：全屏自繪 SVG 示意圖（內嵌，離線可用），可拖動／雙指縮放 */
+.mtr-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:3000;background:var(--bg);display:flex;flex-direction:column}
+.mtr-head{flex:none;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;display:flex;align-items:center;gap:8px}
+.mtr-head h3{flex:1;margin:0;font-size:18px}
+.mtr-tools{display:flex;gap:8px}
+.mtr-tools button{width:44px;height:44px;padding:0;border-radius:50%;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--text);font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mtr-tools button:active{transform:scale(.92)}
+.mtr-legend{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 9px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mtr-legend::-webkit-scrollbar{display:none}
+.mtr-chip{flex:none;display:flex;gap:7px;align-items:center;background:var(--chip2);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--text)}
+.mtr-chip i{width:18px;height:5px;border-radius:3px;display:block}
+#mtrView{flex:1;min-height:0;overflow:hidden;touch-action:none;position:relative;cursor:grab;background:#0a121e}
+#mtrView:active{cursor:grabbing}
+#mtrCanvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#mtrCanvas svg{display:block}
+.mtr-foot{flex:none;padding:7px 14px calc(env(safe-area-inset-bottom) + 9px);color:var(--muted);font-size:12px;text-align:center}
 .specialnews{background:var(--chip2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-top:10px;line-height:1.55}
 .specialnews .snhead{font-weight:700}
 .snstatus{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-left:6px;background:#6e1f1f;color:#ffb3b3}
@@ -425,6 +441,7 @@ window.openFavMore=function(){
     <h3>更多功能</h3>
     <button class="moremenu-btn" onclick="openAllNotifications()"><span>🔔 所有通知</span><span class="mut">${n?n+' 個已設定':'未有設定'} ›</span></button>
     <button class="moremenu-btn" onclick="openTrafficNotices()"><span>🚧 臨時改道／特別消息</span><span class="mut">運輸署通告 ›</span></button>
+    <button class="moremenu-btn" onclick="openMtrMap()"><span>🚇 MTR路線圖</span><span class="mut">港鐵示意圖 · 離線可用 ›</span></button>
     <div class="actions"><button class="ghost" onclick="closeFavMore()">關閉</button></div>
     </div></div>`;
 };
@@ -630,6 +647,174 @@ window.openTrafficNotices=async function(force){
   }
 };
 // === 臨時改道／特別消息 end ===
+
+// === MTR 路線圖 start ===
+// 更多功能選單 → 全屏港鐵路線示意圖：自己畫嘅 SVG（非官方圖、非按比例），
+// 數據內嵌喺 index.html，離線都開到。包含主要線路全部車站同轉車站，
+// 可拖動、雙指／滾輪／按鈕縮放、雙擊放大縮細。
+// 車站座標 [x,y,站名位置 t上/b下/l左/r右]，畫布 1720×1140。
+const MTR_ST={
+'屯門':[90,300,'l'],'兆康':[150,268,'t'],'天水圍':[232,232,'t'],'朗屏':[322,210,'t'],'元朗':[385,210,'t'],'錦上路':[475,248,'t'],
+'荃灣西':[368,432,'l'],'荃灣':[392,478,'l'],'大窩口':[438,504,'r'],'葵興':[484,532,'r'],'葵芳':[520,562,'r'],'荔景':[500,594,'l'],
+'美孚':[562,622,'b'],'荔枝角':[624,620,'t'],'長沙灣':[686,620,'t'],'深水埗':[748,620,'t'],'太子':[822,620,'l'],
+'石硤尾':[862,578,'r'],'九龍塘':[924,600,'r'],'樂富':[992,558,'t'],'黃大仙':[1064,540,'t'],'鑽石山':[1182,520,'t'],
+'彩虹':[1264,542,'t'],'九龍灣':[1334,582,'t'],'牛頭角':[1386,622,'r'],'觀塘':[1434,662,'r'],'藍田':[1474,712,'r'],
+'油塘':[1474,782,'r'],'調景嶺':[1526,832,'b'],'將軍澳':[1586,862,'b'],'坑口':[1636,818,'r'],'寶琳':[1636,752,'r'],'康城':[1646,922,'r'],
+'旺角':[822,680,'l'],'油麻地':[822,722,'l'],'佐敦':[822,762,'r'],'尖沙咀':[822,800,'l'],'尖東':[902,762,'t'],'黃埔':[962,786,'b'],
+'何文田':[1024,702,'r'],'土瓜灣':[1084,662,'r'],'宋皇臺':[1134,622,'r'],'啟德':[1184,580,'r'],
+'顯徑':[1052,500,'t'],'大圍':[952,470,'l'],'車公廟':[1014,430,'b'],'沙田圍':[1084,410,'b'],'第一城':[1154,410,'b'],
+'石門':[1214,380,'t'],'大水坑':[1284,350,'t'],'恆安':[1344,320,'t'],'馬鞍山':[1404,290,'t'],'烏溪沙':[1474,260,'t'],
+'沙田':[952,410,'l'],'火炭':[952,354,'l'],'大學':[984,300,'r'],'大埔墟':[1034,232,'r'],'太和':[1064,180,'r'],
+'粉嶺':[1124,122,'r'],'上水':[1184,82,'r'],'羅湖':[1270,46,'t'],'落馬洲':[1058,46,'t'],
+'南昌':[624,662,'b'],'奧運':[664,702,'l'],'九龍':[704,742,'l'],'香港':[704,820,'l'],'柯士甸':[755,738,'b'],'紅磡':[1024,762,'r'],
+'會展':[902,858,'t'],'金鐘':[822,882,'b'],'中環':[700,882,'b'],'上環':[580,902,'b'],'西營盤':[460,922,'b'],
+'香港大學':[340,922,'b'],'堅尼地城':[220,922,'b'],'灣仔':[902,882,'b'],'銅鑼灣':[992,882,'b'],'天后':[1064,882,'b'],
+'炮台山':[1124,882,'b'],'北角':[1184,882,'b'],'鰂魚涌':[1264,882,'b'],'太古':[1344,882,'b'],'西灣河':[1414,882,'b'],
+'筲箕灣':[1484,882,'b'],'杏花邨':[1554,882,'b'],'柴灣':[1624,882,'b'],
+'海洋公園':[822,972,'r'],'黃竹坑':[902,1012,'b'],'利東':[984,1042,'b'],'海怡半島':[1074,1062,'b'],
+'青衣':[382,560,'t'],'欣澳':[242,602,'t'],'東涌':[122,642,'b'],'迪士尼':[182,702,'b'],'機場':[122,518,'l'],'博覽館':[62,462,'l'],
+'旺角東':[902,680,'r']
+};
+// [線名, 顏色, 車站順序, 線寬（共用走廊用幼線疊喺粗線中間，兩色都見到）]
+const MTR_LINES=[
+['屯馬線','#9c5b2e',['屯門','兆康','天水圍','朗屏','元朗','錦上路','荃灣西','美孚','南昌','柯士甸','尖東','紅磡','何文田','土瓜灣','宋皇臺','啟德','鑽石山','顯徑','大圍','車公廟','沙田圍','第一城','石門','大水坑','恆安','馬鞍山','烏溪沙'],9],
+['東鐵線','#5b9bd5',['金鐘','會展','紅磡','旺角東','九龍塘','大圍','沙田','火炭','大學','大埔墟','太和','粉嶺','上水','羅湖'],9],
+['東鐵線','#5b9bd5',['上水','落馬洲'],9],
+['荃灣線','#e2231a',['荃灣','大窩口','葵興','葵芳','荔景','美孚','荔枝角','長沙灣','深水埗','太子','旺角','油麻地','佐敦','尖沙咀','金鐘','中環'],10],
+['觀塘線','#00a651',['黃埔','何文田','油麻地','旺角','太子','石硤尾','九龍塘','樂富','黃大仙','鑽石山','彩虹','九龍灣','牛頭角','觀塘','藍田','油塘','調景嶺'],5],
+['港島線','#0072bc',['堅尼地城','香港大學','西營盤','上環','中環','金鐘','灣仔','銅鑼灣','天后','炮台山','北角','鰂魚涌','太古','西灣河','筲箕灣','杏花邨','柴灣'],10],
+['南港島線','#b5bd00',['金鐘','海洋公園','黃竹坑','利東','海怡半島'],9],
+['將軍澳線','#7d499d',['北角','鰂魚涌','油塘','調景嶺','將軍澳','坑口','寶琳'],5],
+['將軍澳線','#7d499d',['將軍澳','康城'],9],
+['東涌線','#f7941e',['香港','九龍','奧運','南昌','荔景','青衣','欣澳','東涌'],10],
+['機場快綫','#00888a',['香港','九龍','青衣','機場','博覽館'],5],
+['迪士尼線','#f173ac',['欣澳','迪士尼'],9]
+];
+const MTR_INTERCHANGE=new Set(['美孚','太子','旺角','油麻地','金鐘','中環','香港','尖沙咀','尖東','何文田','九龍塘','鑽石山','大圍','紅磡','南昌','荔景','青衣','欣澳','北角','鰂魚涌','油塘','調景嶺']);
+function mtrSvg(){
+  const W=1720,H=1140;
+  let g=`<rect width="${W}" height="${H}" fill="#0a121e"/>`;
+  // 地區底字 + 維港（純示意）
+  const region=(x,y,t)=>`<text x="${x}" y="${y}" font-size="34" font-weight="700" fill="#1d3049" text-anchor="middle">${t}</text>`;
+  g+=region(300,150,'新 界 西')+region(1330,150,'新 界 東')+region(1030,640,'九 龍')+region(500,1010,'香 港 島')+region(150,790,'大 嶼 山');
+  g+=`<rect x="0" y="816" width="${W}" height="36" fill="#10344f" opacity="0.55"/>`
+    +`<text x="430" y="841" font-size="16" fill="#4d7ba3" text-anchor="middle" letter-spacing="6">維多利亞港</text>`;
+  // 步行轉乘虛線（中環↔香港、尖沙咀↔尖東）
+  for(const [a,b] of [['中環','香港'],['尖沙咀','尖東']]){
+    const [x1,y1]=MTR_ST[a],[x2,y2]=MTR_ST[b];
+    g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8a97a8" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round"/>`;
+  }
+  for(const [,color,stations,width] of MTR_LINES){
+    const pts=stations.map(n=>MTR_ST[n][0]+','+MTR_ST[n][1]).join(' ');
+    g+=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  for(const [name,[x,y,pos]] of Object.entries(MTR_ST)){
+    const inter=MTR_INTERCHANGE.has(name);
+    g+=`<circle cx="${x}" cy="${y}" r="${inter?10:5.5}" fill="#fff" stroke="#111" stroke-width="${inter?3.5:2}"/>`;
+    let tx=x,ty=y,anchor='middle';
+    if(pos==='t')ty=y-16;else if(pos==='b')ty=y+26;
+    else if(pos==='l'){tx=x-15;ty=y+5;anchor='end'}
+    else if(pos==='r'){tx=x+15;ty=y+5;anchor='start'}
+    g+=`<text x="${tx}" y="${ty}" font-size="${inter?17:15}" font-weight="${inter?700:500}" fill="#eef4fb" text-anchor="${anchor}" style="paint-order:stroke;stroke:#0a121e;stroke-width:4px;stroke-linejoin:round">${name}</text>`;
+  }
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="港鐵路線示意圖">${g}</svg>`;
+}
+let mtrState=null; // {scale,x,y,fit}
+function mtrApply(){
+  const c=document.querySelector('#mtrCanvas');if(!c||!mtrState)return;
+  c.style.transform=`translate(${mtrState.x}px,${mtrState.y}px) scale(${mtrState.scale})`;
+}
+function mtrFit(){
+  const v=document.querySelector('#mtrView');if(!v)return;
+  const fit=Math.min(v.clientWidth/1720,v.clientHeight/1140);
+  mtrState={scale:fit,fit,x:(v.clientWidth-1720*fit)/2,y:(v.clientHeight-1140*fit)/2};
+  mtrApply();
+}
+function mtrZoomAt(cx,cy,factor){
+  if(!mtrState)return;
+  const next=Math.min(3.5,Math.max(mtrState.fit*0.7,mtrState.scale*factor));
+  const k=next/mtrState.scale;
+  mtrState.x=cx-(cx-mtrState.x)*k;
+  mtrState.y=cy-(cy-mtrState.y)*k;
+  mtrState.scale=next;
+  mtrApply();
+}
+window.mtrZoomBtn=function(factor){
+  const v=document.querySelector('#mtrView');if(!v)return;
+  mtrZoomAt(v.clientWidth/2,v.clientHeight/2,factor);
+};
+window.mtrReset=function(){mtrFit()};
+window.closeMtrMap=function(){mtrState=null;const el=$('#notifyModal');el.hidden=true;el.innerHTML=''};
+window.openMtrMap=function(){
+  const seen=new Set(),chips=[];
+  for(const [name,color] of MTR_LINES){
+    if(seen.has(name))continue;seen.add(name);
+    chips.push(`<span class="mtr-chip"><i style="background:${color}"></i>${name}</span>`);
+  }
+  const el=$('#notifyModal');el.hidden=false;
+  el.innerHTML=`<div class="mtr-bg">
+    <div class="mtr-head"><h3>🚇 MTR路線圖</h3>
+      <div class="mtr-tools">
+        <button onclick="mtrZoomBtn(1/1.4)" aria-label="縮細">−</button>
+        <button onclick="mtrZoomBtn(1.4)" aria-label="放大">＋</button>
+        <button onclick="mtrReset()" aria-label="全圖">⛶</button>
+        <button onclick="closeMtrMap()" aria-label="關閉">✕</button>
+      </div></div>
+    <div class="mtr-legend">${chips.join('')}</div>
+    <div id="mtrView"><div id="mtrCanvas">${mtrSvg()}</div></div>
+    <div class="mtr-foot">拖動移動 · 雙指或雙擊放大縮細 · 示意圖非官方比例，離線可用</div>
+    </div>`;
+  mtrFit();
+  const view=document.querySelector('#mtrView');
+  const pointers=new Map();
+  let lastDist=0,lastTap=0,moved=0;
+  view.addEventListener('pointerdown',e=>{
+    view.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    moved=0;
+    if(pointers.size===2){
+      const [a,b]=[...pointers.values()];
+      lastDist=Math.hypot(a.x-b.x,a.y-b.y);
+    }
+  });
+  view.addEventListener('pointermove',e=>{
+    const prev=pointers.get(e.pointerId);if(!prev||!mtrState)return;
+    const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    moved+=Math.abs(dx)+Math.abs(dy);
+    if(pointers.size===1){
+      mtrState.x+=dx;mtrState.y+=dy;mtrApply();
+    }else if(pointers.size===2){
+      const [a,b]=[...pointers.values()];
+      const dist=Math.hypot(a.x-b.x,a.y-b.y);
+      const rect=view.getBoundingClientRect();
+      if(lastDist>0)mtrZoomAt((a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top,dist/lastDist);
+      lastDist=dist;
+    }
+  });
+  const endPointer=e=>{
+    const wasSingle=pointers.size===1;
+    pointers.delete(e.pointerId);
+    if(pointers.size<2)lastDist=0;
+    if(wasSingle&&moved<8){
+      const now=Date.now(),rect=view.getBoundingClientRect();
+      if(now-lastTap<320){
+        // 雙擊：未放大就放大去嗰點，已經放大就返全圖
+        if(mtrState&&mtrState.scale>mtrState.fit*1.6)mtrFit();
+        else mtrZoomAt(e.clientX-rect.left,e.clientY-rect.top,2.4);
+        lastTap=0;
+      }else lastTap=now;
+    }
+  };
+  view.addEventListener('pointerup',endPointer);
+  view.addEventListener('pointercancel',endPointer);
+  view.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const rect=view.getBoundingClientRect();
+    mtrZoomAt(e.clientX-rect.left,e.clientY-rect.top,e.deltaY<0?1.15:1/1.15);
+  },{passive:false});
+};
+// === MTR 路線圖 end ===
 // 收藏頁撳星取消收藏：先彈確認，防誤觸（其他頁星星唔經呢度）
 let removeFavKey=null;
 window.removeFav=function(el){
@@ -891,7 +1076,7 @@ function swipeDx(s,t){
 document.addEventListener('touchstart',e=>{
   swipeStart=null;
   if(e.touches.length!==1||favDrag)return;
-  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,.kbdock,#alightBar,#alightAlert,.alightbtn,input,textarea,select'))return;
+  if(e.target.closest&&e.target.closest('nav,.mapwrap,.leaflet-container,.modal-bg,.mtr-bg,.kbdock,#alightBar,#alightAlert,.alightbtn,input,textarea,select'))return;
   const t=e.touches[0];
   swipeStart={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),locked:false,lastX:t.clientX,lastTime:Date.now(),vel:0};
 },{passive:true});
