@@ -66,21 +66,21 @@ button.ghost{background:var(--chip)}.row{display:flex;gap:8px;align-items:center
 .noticeitem.expanded .noticebody{display:block}
 .noticebody a{color:#7cc4ff}
 /* MTR 路線圖：全屏自繪 SVG 示意圖（內嵌，離線可用），可拖動／雙指縮放 */
-.mtr-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:3000;background:var(--bg);display:flex;flex-direction:column}
-.mtr-head{flex:none;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;display:flex;align-items:center;gap:8px}
-.mtr-head h3{flex:1;margin:0;font-size:18px}
+.mtr-bg{position:fixed;top:0;left:0;right:0;height:100dvh;height:var(--app-height,100dvh);z-index:3000;background:#f7f9fb;color:#111827;display:flex;flex-direction:column}
+.mtr-head{flex:none;padding:calc(env(safe-area-inset-top) + 10px) 14px 6px;display:flex;align-items:center;gap:8px;background:#fff}
+.mtr-head h3{flex:1;margin:0;font-size:18px;color:#111827}
 .mtr-tools{display:flex;gap:8px}
-.mtr-tools button{width:44px;height:44px;padding:0;border-radius:50%;background:rgba(53,89,127,.32);border:1px solid rgba(157,180,204,.28);color:var(--text);font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mtr-tools button{width:44px;height:44px;padding:0;border-radius:50%;background:#fff;border:1px solid #cbd5e1;color:#111827;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 3px rgba(15,23,42,.12)}
 .mtr-tools button:active{transform:scale(.92)}
-.mtr-legend{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 9px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mtr-legend{flex:none;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 9px;scrollbar-width:none;-webkit-overflow-scrolling:touch;background:#fff;border-bottom:1px solid #e2e8f0}
 .mtr-legend::-webkit-scrollbar{display:none}
-.mtr-chip{flex:none;display:flex;gap:7px;align-items:center;background:var(--chip2);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--text)}
-.mtr-chip i{width:18px;height:5px;border-radius:3px;display:block}
-#mtrView{flex:1;min-height:0;overflow:hidden;touch-action:none;position:relative;cursor:grab;background:#0a121e}
+.mtr-chip{flex:none;display:flex;gap:7px;align-items:center;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:#111827}
+.mtr-chip i{width:18px;height:6px;border-radius:3px;display:block}
+#mtrView{flex:1;min-height:0;overflow:hidden;touch-action:none;position:relative;cursor:grab;background:#fff}
 #mtrView:active{cursor:grabbing}
 #mtrCanvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 #mtrCanvas svg{display:block}
-.mtr-foot{flex:none;padding:7px 14px calc(env(safe-area-inset-bottom) + 9px);color:var(--muted);font-size:12px;text-align:center}
+.mtr-foot{flex:none;padding:7px 14px calc(env(safe-area-inset-bottom) + 9px);color:#475569;font-size:12px;text-align:center;background:#fff;border-top:1px solid #e2e8f0}
 .specialnews{background:var(--chip2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-top:10px;line-height:1.55}
 .specialnews .snhead{font-weight:700}
 .snstatus{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-left:6px;background:#6e1f1f;color:#ffb3b3}
@@ -677,32 +677,32 @@ const MTR_ST={
 };
 // [線名, 顏色, 車站順序, 線寬（共用走廊用幼線疊喺粗線中間，兩色都見到）]
 const MTR_LINES=[
-['屯馬線','#9c5b2e',['屯門','兆康','天水圍','朗屏','元朗','錦上路','荃灣西','美孚','南昌','柯士甸','尖東','紅磡','何文田','土瓜灣','宋皇臺','啟德','鑽石山','顯徑','大圍','車公廟','沙田圍','第一城','石門','大水坑','恆安','馬鞍山','烏溪沙'],9],
-['東鐵線','#5b9bd5',['金鐘','會展','紅磡','旺角東','九龍塘','大圍','沙田','火炭','大學','大埔墟','太和','粉嶺','上水','羅湖'],9],
-['東鐵線','#5b9bd5',['上水','落馬洲'],9],
-['荃灣線','#e2231a',['荃灣','大窩口','葵興','葵芳','荔景','美孚','荔枝角','長沙灣','深水埗','太子','旺角','油麻地','佐敦','尖沙咀','金鐘','中環'],10],
-['觀塘線','#00a651',['黃埔','何文田','油麻地','旺角','太子','石硤尾','九龍塘','樂富','黃大仙','鑽石山','彩虹','九龍灣','牛頭角','觀塘','藍田','油塘','調景嶺'],5],
-['港島線','#0072bc',['堅尼地城','香港大學','西營盤','上環','中環','金鐘','灣仔','銅鑼灣','天后','炮台山','北角','鰂魚涌','太古','西灣河','筲箕灣','杏花邨','柴灣'],10],
-['南港島線','#b5bd00',['金鐘','海洋公園','黃竹坑','利東','海怡半島'],9],
-['將軍澳線','#7d499d',['北角','鰂魚涌','油塘','調景嶺','將軍澳','坑口','寶琳'],5],
-['將軍澳線','#7d499d',['將軍澳','康城'],9],
-['東涌線','#f7941e',['香港','九龍','奧運','南昌','荔景','青衣','欣澳','東涌'],10],
-['機場快綫','#00888a',['香港','九龍','青衣','機場','博覽館'],5],
-['迪士尼線','#f173ac',['欣澳','迪士尼'],9]
+['屯馬線','#a85b1f',['屯門','兆康','天水圍','朗屏','元朗','錦上路','荃灣西','美孚','南昌','柯士甸','尖東','紅磡','何文田','土瓜灣','宋皇臺','啟德','鑽石山','顯徑','大圍','車公廟','沙田圍','第一城','石門','大水坑','恆安','馬鞍山','烏溪沙'],9],
+['東鐵線','#2f8fd0',['金鐘','會展','紅磡','旺角東','九龍塘','大圍','沙田','火炭','大學','大埔墟','太和','粉嶺','上水','羅湖'],9],
+['東鐵線','#2f8fd0',['上水','落馬洲'],9],
+['荃灣線','#e60012',['荃灣','大窩口','葵興','葵芳','荔景','美孚','荔枝角','長沙灣','深水埗','太子','旺角','油麻地','佐敦','尖沙咀','金鐘','中環'],10],
+['觀塘線','#009444',['黃埔','何文田','油麻地','旺角','太子','石硤尾','九龍塘','樂富','黃大仙','鑽石山','彩虹','九龍灣','牛頭角','觀塘','藍田','油塘','調景嶺'],5],
+['港島線','#0066b3',['堅尼地城','香港大學','西營盤','上環','中環','金鐘','灣仔','銅鑼灣','天后','炮台山','北角','鰂魚涌','太古','西灣河','筲箕灣','杏花邨','柴灣'],10],
+['南港島線','#8f9c00',['金鐘','海洋公園','黃竹坑','利東','海怡半島'],9],
+['將軍澳線','#7d3c98',['北角','鰂魚涌','油塘','調景嶺','將軍澳','坑口','寶琳'],5],
+['將軍澳線','#7d3c98',['將軍澳','康城'],9],
+['東涌線','#f58220',['香港','九龍','奧運','南昌','荔景','青衣','欣澳','東涌'],10],
+['機場快綫','#00838f',['香港','九龍','青衣','機場','博覽館'],5],
+['迪士尼線','#e7549c',['欣澳','迪士尼'],9]
 ];
 const MTR_INTERCHANGE=new Set(['美孚','太子','旺角','油麻地','金鐘','中環','香港','尖沙咀','尖東','何文田','九龍塘','鑽石山','大圍','紅磡','南昌','荔景','青衣','欣澳','北角','鰂魚涌','油塘','調景嶺']);
 function mtrSvg(){
   const W=1720,H=1140;
-  let g=`<rect width="${W}" height="${H}" fill="#0a121e"/>`;
+  let g=`<rect width="${W}" height="${H}" fill="#ffffff"/>`;
   // 地區底字 + 維港（純示意）
-  const region=(x,y,t)=>`<text x="${x}" y="${y}" font-size="34" font-weight="700" fill="#1d3049" text-anchor="middle">${t}</text>`;
+  const region=(x,y,t)=>`<text x="${x}" y="${y}" font-size="34" font-weight="700" fill="#b9cddd" text-anchor="middle">${t}</text>`;
   g+=region(300,150,'新 界 西')+region(1330,150,'新 界 東')+region(1030,640,'九 龍')+region(500,1010,'香 港 島')+region(150,790,'大 嶼 山');
-  g+=`<rect x="0" y="816" width="${W}" height="36" fill="#10344f" opacity="0.55"/>`
-    +`<text x="430" y="841" font-size="16" fill="#4d7ba3" text-anchor="middle" letter-spacing="6">維多利亞港</text>`;
+  g+=`<rect x="0" y="816" width="${W}" height="36" fill="#cfe8f7" opacity="0.9"/>`
+    +`<text x="430" y="841" font-size="16" fill="#4a7aa5" text-anchor="middle" letter-spacing="6">維多利亞港</text>`;
   // 步行轉乘虛線（中環↔香港、尖沙咀↔尖東）
   for(const [a,b] of [['中環','香港'],['尖沙咀','尖東']]){
     const [x1,y1]=MTR_ST[a],[x2,y2]=MTR_ST[b];
-    g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8a97a8" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round"/>`;
+    g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#64748b" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round"/>`;
   }
   for(const [,color,stations,width] of MTR_LINES){
     const pts=stations.map(n=>MTR_ST[n][0]+','+MTR_ST[n][1]).join(' ');
@@ -715,7 +715,7 @@ function mtrSvg(){
     if(pos==='t')ty=y-16;else if(pos==='b')ty=y+26;
     else if(pos==='l'){tx=x-15;ty=y+5;anchor='end'}
     else if(pos==='r'){tx=x+15;ty=y+5;anchor='start'}
-    g+=`<text x="${tx}" y="${ty}" font-size="${inter?17:15}" font-weight="${inter?700:500}" fill="#eef4fb" text-anchor="${anchor}" style="paint-order:stroke;stroke:#0a121e;stroke-width:4px;stroke-linejoin:round">${name}</text>`;
+    g+=`<text x="${tx}" y="${ty}" font-size="${inter?17:15}" font-weight="${inter?700:600}" fill="#111827" text-anchor="${anchor}" style="paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round">${name}</text>`;
   }
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="港鐵路線示意圖">${g}</svg>`;
 }
