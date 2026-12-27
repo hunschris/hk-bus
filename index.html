@@ -834,6 +834,17 @@ async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);
   else if(/etabus|rt\.data\.gov\.hk|etagmb/.test(u)){staleData=false;lastDataAt=Date.now();
     store.set('hkbus-last-update',lastDataAt);updateOfflineBar()}
   return r.json()}
+// ETA 請求共用快取（15 秒）：收藏頁同路線頁短時間內查同一接口共用同一個回應，
+// 唔會各自抓到修訂前／後兩個版本；30 秒定時刷新仍然拎新數據
+const etaFetchCache=new Map();
+function jEta(u){
+  const now=Date.now(),c=etaFetchCache.get(u);
+  if(c&&now-c.at<15000)return c.promise;
+  const promise=j(u);
+  etaFetchCache.set(u,{at:now,promise});
+  promise.catch(()=>{const cur=etaFetchCache.get(u);if(cur&&cur.promise===promise)etaFetchCache.delete(u)});
+  return promise;
+}
 async function loadRoutes(){
   const [kmb,ctb,nlb,gmb]=await Promise.allSettled([
     j('https://data.etabus.gov.hk/v1/transport/kmb/route/'),
@@ -934,6 +945,29 @@ function etaHtml(items){
   // 名單存入 DOM（最多 6 班），每秒檢查到期就地重畫，唔使等下一次抓取
   const stored=alive.slice(0,6).map(x=>({t:x.t,co:x.co||'',last:!!x.last,est:!!x.est}));
   return `<span data-eta-list="${esc(JSON.stringify(stored))}">${first}${rest}</span>`;
+}
+// 跨頁 ETA 同步：收藏／路線／到站牌同一站同一方向共用同一份 ETA 名單。
+// 邊頁抓到新數據就即刻寫返其他頁嘅同一站（背景頁唔再停留舊倒數），
+// 唔會出現收藏 0:37、路線「即將到站」咁嘅不一致。
+const etaSyncCache=new Map();
+function etaSyncKey(co,route,dir,service,stopId){
+  return [co||'',route||'',dir||'',service||1,stopId||''].join('|');
+}
+function publishEta(key,items){
+  if(!key||!Array.isArray(items))return;
+  const hasBus=items.some(x=>x&&x.t);
+  const prev=etaSyncCache.get(key);
+  // 抓取失敗回空名單時唔好冚走另一頁啱啱抓到嘅有效班次（尾班已過係真空名單，照同步）
+  if(!hasBus&&!items.lastPassed&&prev&&prev.items.some(x=>x&&x.t)&&Date.now()-prev.at<90000){
+    document.querySelectorAll('[data-eta-sync]').forEach(el=>{
+      if(el.dataset.etaSync===key)el.innerHTML=etaHtml(prev.items.map(x=>({...x})))});
+    return;
+  }
+  const copy=items.map(x=>({...x}));
+  if(items.lastPassed)copy.lastPassed=true;
+  etaSyncCache.set(key,{items:copy,at:Date.now()});
+  document.querySelectorAll('[data-eta-sync]').forEach(el=>{
+    if(el.dataset.etaSync===key)el.innerHTML=etaHtml(copy.map(x=>({...x})))});
 }
 const partnerStopsCache=new Map();
 async function partnerStops(p,pDir){
@@ -1123,10 +1157,11 @@ function viewFav(){
       const expanded=favExpanded.has(favKey(f));
       return `<div class="favitem${expanded?' expanded':''}" data-key="${esc(favKey(f))}"><div class="stop" onclick="openFavStop(this)"><div class="favleft"><div class="${badgeClass(f)}">${esc(f.route)}</div><button class="fav on" title="取消收藏" onclick="event.stopPropagation();removeFav(this)">★</button></div>
         <div class="favmid">往 ${esc(dest||'')}<div class="mut">${esc(f.stopName)}</div>${f.label?`<div><span class="favlabel">📌 ${esc(f.label)}</span></div>`:''}</div>
-        <div class="eta">${etaHtml(times)}</div>
+        <div class="eta" data-eta-sync="${esc(etaSyncKey(f.co,f.route,f.dir,f.service||1,f.stopId))}">${etaHtml(times)}</div>
         <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleFavExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
         ${(()=>{const n=getNotify()[favKey(f)],ea=etaAlertActive(favKey(f));return (n&&n.on?`<div class="schedline">已排程：${daysLabel(n.days)} ${esc(n.time||'08:00')} 通知下兩班次到站時間</div>`:'')+(ea?`<div class="schedline">⏰ 到站前提醒：提前 ${ea.leadMin} 分鐘</div>`:'')})()}<div class="notify" onclick="event.stopPropagation()">${f.co==='gmb'?'':'<button onclick="openNotify(this)">🔔 預約通知</button>'}${etaAlertBtnHtml(f)}<button onclick="openLabel(this)">📌 標記</button>${navBtnHtml(f.lat,f.lon,f.stopName,f.stopId)}</div></div>`;
     }).join('')+`<div class="mut" style="margin-top:8px">${offlineNote()||`每 30 秒自動更新 · ${new Date().toLocaleTimeString('zh-HK')}`}</div>`;
+    list.forEach((f,i)=>publishEta(etaSyncKey(f.co,f.route,f.dir,f.service||1,f.stopId),etas[i]||[]));
     bindFavDrag();
   }
   pageState.fav.refresh=render;
@@ -1386,7 +1421,7 @@ async function routeEtas(r,dir){
   const out=new Map();
   try{
     if(r.co==='kmb'){
-      const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${r.route}/${r.service||1}`);
+      const d=await jEta(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${r.route}/${r.service||1}`);
       for(const e of d.data){if(e.dir!==dir)continue;if(!out.has(e.seq))out.set(e.seq,[]);out.get(e.seq).push({t:e.eta,rmk:e.rmk_tc||''})}
     }else if(r.co==='ctb'){
       // 城巴逐站 ETA（只查已顯示車站時逐個查，見 stopEta）
@@ -1396,13 +1431,13 @@ async function routeEtas(r,dir){
 }
 async function stopEta(r,stop,dir){
   try{
-    if(r.co==='kmb'){const d=await j(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${stop.id}/${r.route}/${r.service||1}`);
+    if(r.co==='kmb'){const d=await jEta(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${stop.id}/${r.route}/${r.service||1}`);
       return d.data.filter(e=>e.dir===dir).map(e=>({t:e.eta,rmk:e.rmk_tc||''}))}
-    if(r.co==='ctb'){const d=await j(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stop.id}/${r.route}`);
+    if(r.co==='ctb'){const d=await jEta(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stop.id}/${r.route}`);
       return d.data.filter(e=>e.dir===dir).map(e=>({t:e.eta,rmk:e.rmk_tc||''}))}
-    if(r.co==='gmb'){const d=await j(`https://data.etagmb.gov.hk/eta/route-stop/${r.gmbId}/${dir==='I'?2:1}/${stop.seq}`);
+    if(r.co==='gmb'){const d=await jEta(`https://data.etagmb.gov.hk/eta/route-stop/${r.gmbId}/${dir==='I'?2:1}/${stop.seq}`);
       return ((d.data&&d.data.eta)||[]).map(e=>({t:e.timestamp,rmk:e.remarks_tc||''}))}
-    if(r.co==='nlb'){const d=await j(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${r.nlbId}&stopId=${stop.id}&language=zh`);
+    if(r.co==='nlb'){const d=await jEta(`https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=${r.nlbId}&stopId=${stop.id}&language=zh`);
       return (d.estimatedArrivals||[]).map(e=>({t:e.estimatedArrivalTime,rmk:''}))}
   }catch(e){}
   return[];
@@ -2076,7 +2111,7 @@ window.openRoute=async function(r,dir,highlightSeq){
     const stopKey=[r.co,r.route,dir,s.seq].join('|'),expanded=stopExpanded.has(stopKey),alightBtn=alightBtnHtml(r,dir,s);
     return `<div class="stopitem${expanded?' expanded':''}" data-stopkey="${esc(stopKey)}"><div class="stop" data-seq="${s.seq}" onclick="flyToStop(${s.seq})"><div class="seqleft"><div class="seq">${s.seq}</div><button class="fav${isFavStop(fav)?' on':''}" data-favseq="${s.seq}" title="收藏此站" onclick="${favOnclick(s)}">${isFavStop(fav)?'★':'☆'}</button></div>
       <div style="flex:1;min-width:0">${esc(s.name)}<div class="mut" data-fare="${s.seq}">${fare?'成人 '+esc(fare):''}</div>${etaAlertLineHtml(fav)}</div>
-      <div class="eta" data-eta="${s.seq}"><small>載入中…</small></div>
+      <div class="eta" data-eta="${s.seq}" data-eta-sync="${esc(etaSyncKey(r.co,r.route,dir,r.service||1,s.id))}"><small>載入中…</small></div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="stopexpand" onclick="event.stopPropagation()">${alightBtn||''}${etaAlertBtnHtml(fav,s.seq)}${navBtnHtml(s.lat,s.lon,s.name,s.id)}${alightBtn?'':'<span class="mut">呢站冇座標資料，設定唔到距離提示</span>'}</div></div>`;
   }).join('')+`<div class="mut" id="stopsFoot" style="margin-top:8px"></div>`;
@@ -2100,9 +2135,12 @@ window.openRoute=async function(r,dir,highlightSeq){
     const gen=++etaGen;
     const alive=()=>gen===etaGen&&pageState[owner].token===token&&pageState[owner].kind==='detail';
     const items=new Map(stops.map(s=>[s.seq,[]]));
+    const stopBySeq=new Map(stops.map(s=>[s.seq,s]));
     const paint=seq=>{if(!alive())return;
       const el=ownerEl.querySelector(`[data-eta="${seq}"]`);
-      if(el)el.innerHTML=etaHtml(items.get(seq))};
+      if(el)el.innerHTML=etaHtml(items.get(seq));
+      const st=stopBySeq.get(seq);
+      if(st)publishEta(etaSyncKey(r.co,r.route,dir,r.service||1,st.id),items.get(seq)||[])};
     const paintAll=()=>stops.forEach(s=>paint(s.seq));
     const jobs=[];
     if(r.co==='kmb'){
@@ -2288,10 +2326,11 @@ window.openStop=async function(s){
       if(entry){fav.orig=entry.orig;fav.dest=entry.dest;fav.bound=entry.bound}
       const boardKey='board|'+favKey(fav),expanded=stopExpanded.has(boardKey);
       return `<div class="stopitem boarditem${expanded?' expanded':''}" data-stopkey="${esc(boardKey)}"><div class="stop"><div class="seqleft"><div class="${badgeClass(r)}">${esc(r.route)}</div><button class="fav${isFavStop(fav)?' on':''}" title="收藏此站" onclick="event.stopPropagation();const on=toggleFavStop(${JSON.stringify(fav).replace(/"/g,'&quot;')});this.textContent=on?'★':'☆';this.classList.toggle('on',on)">${isFavStop(fav)?'★':'☆'}</button></div>
-      <div style="flex:1;min-width:0">往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div>${etaAlertLineHtml(fav)}</div><div class="eta">${etaHtml(r.items)}</div>
+      <div style="flex:1;min-width:0">往 ${esc(r.dest)}<div class="mut">${esc(coLabel(r))}</div>${etaAlertLineHtml(fav)}</div><div class="eta" data-eta-sync="${esc(etaSyncKey(r.co,r.route,r.dir,1,r.stopId))}">${etaHtml(r.items)}</div>
       <button class="favtoggle" title="展開／收起" aria-expanded="${expanded?'true':'false'}" onclick="event.stopPropagation();toggleStopExpand(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="stopexpand"><button class="expandbtn" onclick="openNearRoute('${r.co}','${esc(r.route)}','${r.dir}',${r.seq||0},${r.gmbId||'null'})">查看路線 ›</button>${etaAlertBtnHtml(fav)}${navBtnHtml(fav.lat,fav.lon,name,r.stopId)}</div></div>`}).join('')
       :offlineNote()?'離線，而且未有已儲存嘅到站資料。':'暫時無到站資料。';
+    rows.forEach(r=>publishEta(etaSyncKey(r.co,r.route,r.dir,1,r.stopId),r.items||[]));
   }
   pageState[owner].refresh=render;
   await render();
